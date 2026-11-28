@@ -29,7 +29,23 @@
 <div class="hero-note">Explore services across creative, tech, marketing and more.</div></div>
 <div class="hero-art" aria-label="USP marketplace illustration"><span class="float f1">🎬 Video</span><span class="float f2">✦ Design</span><span class="float f3">🌐 Websites</span><span class="float f4">📈 Growth</span><div class="orbit"><div class="hub"><span class="gradient">USP</span></div></div></div>
 </section>
-<section class="wrap section" id="categories"><div class="sectionhead"><div><h2>Explore categories</h2><p>Find the skills you need in one place.</p></div></div><div class="categories" id="categoryGrid">
+<section class="wrap section hidden" id="accountDashboard">
+ <div class="sectionhead"><div><h2 id="dashboardGreeting">My USP Dashboard</h2><p>Manage your marketplace account and profile.</p></div><span class="eyebrow" id="dashboardRole">ACCOUNT</span></div>
+ <div class="dashboard-grid">
+  <div class="step"><span class="stepnum">YOUR ACCOUNT</span><h3>Profile details</h3><p class="muted">Keep your information up to date so other members can recognize you.</p>
+   <form id="profileForm" class="profile-form">
+    <label for="profileFullName">Full name</label><input class="auth-input" id="profileFullName" maxlength="100" required placeholder="Your full name">
+    <label for="profileUsername">Username</label><input class="auth-input" id="profileUsername" maxlength="30" placeholder="Choose a username">
+    <label for="profileCountry">Country</label><input class="auth-input" id="profileCountry" maxlength="80" placeholder="e.g. Pakistan">
+    <label for="profileRole">I want to</label><select class="auth-input" id="profileRole"><option value="buyer">Buy services</option><option value="seller">Sell my services</option></select>
+    <button class="btn auth-submit" id="profileSave" type="submit">Save profile</button><p class="auth-message" id="profileMessage" aria-live="polite"></p>
+   </form>
+  </div>
+  <div class="step"><span class="stepnum">NEXT ON USP</span><h3 id="roleHeading">Your marketplace workspace</h3><p id="roleDescription">Your profile is the first step. More marketplace tools will appear here as they are built.</p>
+   <div class="workspace-list"><div> <strong>01</strong><span><b>Profile</b><small>Set up your public identity.</small></span><em>Available</em></div><div><strong>02</strong><span><b id="workspaceSecond">Browse services</b><small id="workspaceSecondDesc">Discover services from sellers.</small></span><em>Coming next</em></div><div><strong>03</strong><span><b id="workspaceThird">Orders</b><small>Track work and communication.</small></span><em>Coming next</em></div></div>
+  </div>
+ </div>
+</section><section class="wrap section" id="categories"><div class="sectionhead"><div><h2>Explore categories</h2><p>Find the skills you need in one place.</p></div></div><div class="categories" id="categoryGrid">
 <a class="category" href="#services" data-filter="AI Video Creation"><span class="caticon">🤖</span><span><strong>AI Video Creation</strong><small>AI-powered content</small></span></a>
 <a class="category" href="#services" data-filter="Video Editing"><span class="caticon">🎬</span><span><strong>Video Editing</strong><small>Polished videos</small></span></a>
 <a class="category" href="#services" data-filter="YouTube Services"><span class="caticon">▶️</span><span><strong>YouTube Services</strong><small>Grow your channel</small></span></a>
@@ -85,7 +101,7 @@ document.querySelectorAll('[data-filter]').forEach(link=>link.addEventListener('
   </section>
 </div>
 <style>
-.auth-overlay{position:fixed;inset:0;z-index:50;background:rgba(5,12,25,.65);backdrop-filter:blur(7px);display:grid;place-items:center;padding:18px;overflow-y:auto;overscroll-behavior:contain}
+.dashboard-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.profile-form label{display:block;font-size:13px;font-weight:750;margin:12px 0 6px}.workspace-list{display:grid;gap:12px;margin-top:20px}.workspace-list>div{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--line);border-radius:13px}.workspace-list>div>strong{color:var(--blue);font-size:13px}.workspace-list span{display:grid;flex:1}.workspace-list small{color:var(--muted)}.workspace-list em{font-size:11px;font-style:normal;color:var(--muted);white-space:nowrap}@media(max-width:700px){.dashboard-grid{grid-template-columns:1fr}}.auth-overlay{position:fixed;inset:0;z-index:50;background:rgba(5,12,25,.65);backdrop-filter:blur(7px);display:grid;place-items:center;padding:18px;overflow-y:auto;overscroll-behavior:contain}
 .auth-overlay.hidden{display:none!important}.auth-panel{position:relative;width:min(440px,100%);max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);overflow-y:auto;overscroll-behavior:contain;margin:auto 0;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:24px;padding:30px;box-shadow:0 25px 80px rgba(0,0,0,.3)}
 @media(max-width:520px){.auth-overlay{place-items:start center;padding:12px}.auth-panel{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);padding:22px 20px;border-radius:18px}.auth-panel h2{font-size:24px;margin-top:14px}.auth-tabs{margin:16px 0}.auth-terms{margin-top:14px}}
 .auth-close{position:absolute;right:17px;top:13px;border:0;background:transparent;color:var(--muted);font-size:28px;cursor:pointer}
@@ -122,9 +138,53 @@ window.USP_SUPABASE_CONFIG = {
    if(!account){account=document.createElement('span');account.id='uspAccountStatus';account.style.cssText='font-size:13px;font-weight:750;color:var(--green);padding:8px 10px';actions.appendChild(account);}
    account.textContent='Signed in';
    document.querySelectorAll('[data-auth]').forEach(el=>el.classList.add('hidden'));
+   loadDashboard(user);
    let logout=document.getElementById('uspLogout');
    if(!logout){logout=document.createElement('button');logout.id='uspLogout';logout.type='button';logout.className='btn secondary';logout.textContent='Log out';actions.appendChild(logout);logout.addEventListener('click',async()=>{if(client){const {error}=await client.auth.signOut();if(error){alert(error.message);return;}}window.location.reload();});}
  }
+ async function loadDashboard(user){
+   const section=document.getElementById('accountDashboard');
+   section.classList.remove('hidden');
+   document.getElementById('dashboardGreeting').textContent='Welcome to USP';
+   const form=document.getElementById('profileForm'), msg=document.getElementById('profileMessage');
+   msg.textContent='Loading your profile…';
+   let profile={full_name:user.user_metadata?.full_name||'',username:'',country:'',account_type:user.user_metadata?.account_type||'buyer'};
+   try{
+    const {data,error}=await client.from('profiles').select('full_name,username,country,account_type').eq('id',user.id).maybeSingle();
+    if(error)throw error;
+    if(data)profile={...profile,...data};
+    else{
+      const {error:insertError}=await client.from('profiles').upsert({id:user.id,full_name:profile.full_name,account_type:profile.account_type});
+      if(insertError)throw insertError;
+    }
+    document.getElementById('profileFullName').value=profile.full_name||'';
+    document.getElementById('profileUsername').value=profile.username||'';
+    document.getElementById('profileCountry').value=profile.country||'';
+    document.getElementById('profileRole').value=profile.account_type||'buyer';
+    updateRoleUI(profile.account_type||'buyer');
+    msg.textContent='';
+   }catch(err){msg.textContent='Could not load profile: '+(err.message||'Please refresh and try again.');}
+   form.onsubmit=async e=>{
+    e.preventDefault();const save=document.getElementById('profileSave');save.disabled=true;save.textContent='Saving…';msg.textContent='';
+    const payload={id:user.id,full_name:document.getElementById('profileFullName').value.trim(),username:document.getElementById('profileUsername').value.trim()||null,country:document.getElementById('profileCountry').value.trim()||null,account_type:document.getElementById('profileRole').value};
+    try{
+     const {error}=await client.from('profiles').upsert(payload,{onConflict:'id'});
+     if(error)throw error;
+     updateRoleUI(payload.account_type);msg.textContent='Profile saved successfully.';
+    }catch(err){msg.textContent='Save failed: '+(err.message||'Please try again.');}
+    finally{save.disabled=false;save.textContent='Save profile';}
+   };
+ }
+ function updateRoleUI(role){
+   const seller=role==='seller';
+   document.getElementById('dashboardRole').textContent=seller?'SELLER ACCOUNT':'BUYER ACCOUNT';
+   document.getElementById('roleHeading').textContent=seller?'Your seller workspace':'Your buyer workspace';
+   document.getElementById('roleDescription').textContent=seller?'Set up your seller profile now. Service publishing and order tools will be added next.':'Your buyer profile is ready to set up. Service discovery and order tools will be added next.';
+   document.getElementById('workspaceSecond').textContent=seller?'Create a service':'Browse services';
+   document.getElementById('workspaceSecondDesc').textContent=seller?'Publish your first service listing.':'Discover services from sellers.';
+   document.getElementById('workspaceThird').textContent=seller?'Manage orders':'My orders';
+ }
+ document.getElementById('profileRole').addEventListener('change',e=>updateRoleUI(e.target.value));
  function open(next){overlay.classList.remove('hidden');setMode(next);document.getElementById('authEmail').focus();}
  document.querySelectorAll('[data-auth]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();open(el.dataset.auth);}));
  document.getElementById('authClose').addEventListener('click',()=>overlay.classList.add('hidden'));
