@@ -93,7 +93,7 @@ document.querySelectorAll('[data-filter]').forEach(link=>link.addEventListener('
 .auth-panel label{display:block;font-size:13px;font-weight:750;margin:12px 0 6px}.auth-input{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--text);outline:none}.auth-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(66,133,244,.12)}.auth-submit{width:100%;margin-top:18px}.auth-message{min-height:20px;font-size:13px;color:var(--muted);margin:10px 0 0}.auth-terms{font-size:11px!important;text-align:center;margin-top:20px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./supabase-config.js"></script>
+<script src="./supabase-config.js?v=2"></script>
 <script>
 (function(){
  const overlay=document.getElementById('authOverlay'), form=document.getElementById('authForm');
@@ -115,7 +115,7 @@ document.querySelectorAll('[data-filter]').forEach(link=>link.addEventListener('
  document.addEventListener('keydown',e=>{if(e.key==='Escape')overlay.classList.add('hidden');});
  form.addEventListener('submit',async e=>{
    e.preventDefault();message.textContent='';
-   if(!client){message.textContent='Setup needed: add your Supabase Publishable (anon) key in supabase-config.js. Do not use a secret/service_role key.';return;}
+   if(!client){message.textContent=(!window.USP_SUPABASE_CONFIG || !window.USP_SUPABASE_CONFIG.anonKey || window.USP_SUPABASE_CONFIG.anonKey.includes('PASTE_'))?'Supabase key file is not loading. Refresh the page after a minute.':'Supabase library did not load. Check your internet connection or browser content blocker, then refresh.';return;}
    submit.disabled=true;submit.textContent=mode==='signup'?'Creating account…':'Signing in…';
    const email=document.getElementById('authEmail').value.trim(), pass=password.value;
    try{
