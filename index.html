@@ -18,7 +18,7 @@
 <header class="topbar"><div class="wrap nav">
 <a class="brand" href="#"><span class="brandmark"><i></i><i></i><i></i><i></i></span> USP</a>
 <nav class="navlinks"><a href="#categories">Categories</a><a href="#services">Explore Services</a><a href="#how">How it works</a></nav>
-<div class="navactions"><button class="theme" id="themeToggle" aria-label="Toggle color theme">☾</button><a class="btn secondary" href="#join">Log in</a><a class="btn" href="#join">Join USP</a></div>
+<div class="navactions"><button class="theme" id="themeToggle" aria-label="Toggle color theme">☾</button><a class="btn secondary" href="#login" data-auth="login">Log in</a><a class="btn" href="#signup" data-auth="signup">Join USP</a></div>
 </div></header>
 <main>
 <section class="wrap hero">
@@ -46,7 +46,7 @@
 <article class="service" data-category="Web Development"><div class="servicevisual">💻</div><div class="servicebody"><div class="seller"><span class="avatar">M</span> Demo Seller · Web Development</div><h3>I will build a responsive landing page for your business</h3><div class="servicefoot"><span class="muted">Starting at</span><span class="price">$50</span></div></div></article>
 </div></section>
 <section class="wrap section" id="how"><div class="sectionhead"><div><h2>How USP works</h2><p>A simple path from idea to finished work.</p></div></div><div class="how"><div class="step"><span class="stepnum">01 / DISCOVER</span><h3>Find a service</h3><p>Search categories and explore services that match your goals.</p></div><div class="step"><span class="stepnum">02 / CONNECT</span><h3>Choose your freelancer</h3><p>Review a seller’s profile and discuss your project requirements.</p></div><div class="step"><span class="stepnum">03 / COLLABORATE</span><h3>Get your work done</h3><p>Agree on the scope, delivery and payment terms before work begins.</p></div></div></section>
-<section class="wrap" id="join"><div class="cta"><div><h2>Have a skill to share?</h2><p>Build your profile and get ready to showcase your services on USP.</p></div><a class="btn" href="mailto:hello@usp-marketplace.example?subject=USP%20Marketplace%20Interest">Get started →</a></div></section>
+<section class="wrap" id="join"><div class="cta"><div><h2>Have a skill to share?</h2><p>Build your profile and get ready to showcase your services on USP.</p></div><a class="btn" href="#signup" data-auth="signup">Get started →</a></div></section>
 </main>
 <footer><div class="wrap foot"><span>© <span id="year"></span> USP — UMMI SERVICE PROVIDER</span><span>Connecting skills with opportunities, worldwide.</span><span>Demo preview · Accounts and payments are not active yet.</span></div></footer>
 <script>
@@ -61,4 +61,78 @@ function filterServices(term){let shown=0;cards.forEach(card=>{const match=(card
 document.getElementById('searchForm').addEventListener('submit',e=>{e.preventDefault();filterServices(input.value);document.getElementById('services').scrollIntoView({behavior:'smooth'});});
 document.querySelectorAll('[data-filter]').forEach(link=>link.addEventListener('click',()=>{input.value=link.dataset.filter;filterServices(link.dataset.filter);}));
 </script>
+
+<!-- USP Authentication UI -->
+<div id="authOverlay" class="auth-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <section class="auth-panel">
+    <button type="button" class="auth-close" id="authClose" aria-label="Close">×</button>
+    <div class="auth-brand"><span class="brandmark"><i></i><i></i><i></i><i></i></span> USP</div>
+    <h2 id="authTitle">Welcome to USP</h2>
+    <p id="authSubtitle">Sign in to continue to your marketplace account.</p>
+    <div class="auth-tabs"><button type="button" id="loginTab" class="active">Log in</button><button type="button" id="signupTab">Create account</button></div>
+    <form id="authForm">
+      <label id="nameLabel" class="hidden" for="authName">Full name</label>
+      <input id="authName" class="auth-input hidden" type="text" autocomplete="name" placeholder="Your full name">
+      <label for="authEmail">Email address</label>
+      <input id="authEmail" class="auth-input" type="email" autocomplete="email" placeholder="you@example.com" required>
+      <label for="authPassword">Password</label>
+      <input id="authPassword" class="auth-input" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" required>
+      <div id="accountTypeWrap" class="hidden"><label for="accountType">I want to</label><select id="accountType" class="auth-input"><option value="buyer">Buy services</option><option value="seller">Sell my services</option></select></div>
+      <button class="btn auth-submit" id="authSubmit" type="submit">Log in</button>
+      <p id="authMessage" class="auth-message" aria-live="polite"></p>
+    </form>
+    <p class="auth-terms">By continuing, you agree to use USP respectfully and keep your account secure.</p>
+  </section>
+</div>
+<style>
+.auth-overlay{position:fixed;inset:0;z-index:50;background:rgba(5,12,25,.65);backdrop-filter:blur(7px);display:grid;place-items:center;padding:18px}
+.auth-overlay.hidden{display:none!important}.auth-panel{position:relative;width:min(440px,100%);background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:24px;padding:30px;box-shadow:0 25px 80px rgba(0,0,0,.3)}
+.auth-close{position:absolute;right:17px;top:13px;border:0;background:transparent;color:var(--muted);font-size:28px;cursor:pointer}
+.auth-brand{display:flex;align-items:center;gap:9px;font-size:20px;font-weight:900}.auth-panel h2{margin:20px 0 4px;font-size:27px;letter-spacing:-.8px}.auth-panel>p{color:var(--muted);font-size:14px}.auth-tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--surface2);padding:4px;border-radius:12px;margin:22px 0}
+.auth-tabs button{border:0;background:transparent;color:var(--muted);padding:10px;border-radius:9px;font-weight:750;cursor:pointer}.auth-tabs button.active{background:var(--surface);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.auth-panel label{display:block;font-size:13px;font-weight:750;margin:12px 0 6px}.auth-input{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--text);outline:none}.auth-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(66,133,244,.12)}.auth-submit{width:100%;margin-top:18px}.auth-message{min-height:20px;font-size:13px;color:var(--muted);margin:10px 0 0}.auth-terms{font-size:11px!important;text-align:center;margin-top:20px}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./supabase-config.js"></script>
+<script>
+(function(){
+ const overlay=document.getElementById('authOverlay'), form=document.getElementById('authForm');
+ const loginTab=document.getElementById('loginTab'), signupTab=document.getElementById('signupTab');
+ const nameInput=document.getElementById('authName'), nameLabel=document.getElementById('nameLabel');
+ const typeWrap=document.getElementById('accountTypeWrap'), submit=document.getElementById('authSubmit');
+ const title=document.getElementById('authTitle'), subtitle=document.getElementById('authSubtitle');
+ const message=document.getElementById('authMessage'), password=document.getElementById('authPassword');
+ let mode='login';
+ const configured=window.USP_SUPABASE_CONFIG && window.USP_SUPABASE_CONFIG.anonKey && !window.USP_SUPABASE_CONFIG.anonKey.includes('PASTE_');
+ let client=null;
+ if(configured && window.supabase) client=window.supabase.createClient(window.USP_SUPABASE_CONFIG.url,window.USP_SUPABASE_CONFIG.anonKey);
+ function setMode(next){mode=next;const signup=mode==='signup';loginTab.classList.toggle('active',!signup);signupTab.classList.toggle('active',signup);nameInput.classList.toggle('hidden',!signup);nameLabel.classList.toggle('hidden',!signup);nameInput.required=signup;typeWrap.classList.toggle('hidden',!signup);submit.textContent=signup?'Create account':'Log in';title.textContent=signup?'Create your USP account':'Welcome to USP';subtitle.textContent=signup?'Join as a buyer or seller.':'Sign in to continue to your marketplace account.';password.autocomplete=signup?'new-password':'current-password';message.textContent='';}
+ function open(next){overlay.classList.remove('hidden');setMode(next);document.getElementById('authEmail').focus();}
+ document.querySelectorAll('[data-auth]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();open(el.dataset.auth);}));
+ document.getElementById('authClose').addEventListener('click',()=>overlay.classList.add('hidden'));
+ overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.classList.add('hidden');});
+ loginTab.addEventListener('click',()=>setMode('login'));signupTab.addEventListener('click',()=>setMode('signup'));
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')overlay.classList.add('hidden');});
+ form.addEventListener('submit',async e=>{
+   e.preventDefault();message.textContent='';
+   if(!client){message.textContent='Setup needed: add your Supabase Publishable (anon) key in supabase-config.js. Do not use a secret/service_role key.';return;}
+   submit.disabled=true;submit.textContent=mode==='signup'?'Creating account…':'Signing in…';
+   const email=document.getElementById('authEmail').value.trim(), pass=password.value;
+   try{
+    if(mode==='signup'){
+      const fullName=nameInput.value.trim(), accountType=document.getElementById('accountType').value;
+      const {data,error}=await client.auth.signUp({email,password:pass,options:{data:{full_name:fullName,account_type:accountType}}});
+      if(error) throw error;
+      message.textContent=data.session?'Account created. You are signed in.':'Account created. Please check your email to confirm your account.';
+    }else{
+      const {data,error}=await client.auth.signInWithPassword({email,password:pass});
+      if(error) throw error;
+      message.textContent='You are signed in. Welcome back!';
+    }
+   }catch(err){message.textContent=err.message||'Something went wrong. Please try again.';}
+   finally{submit.disabled=false;submit.textContent=mode==='signup'?'Create account':'Log in';}
+ });
+})();
+</script>
+
 </body></html>
