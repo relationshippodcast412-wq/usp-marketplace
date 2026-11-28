@@ -58,6 +58,11 @@
   </div>
   <div class="step"><span class="stepnum">YOUR LISTINGS</span><h3>My published services</h3><div id="myServiceList" class="my-service-list"><p class="muted">Your published services will appear here.</p></div></div>
  </div>
+ <div class="step hidden" id="adminApprovalPanel" style="margin-top:22px">
+  <span class="stepnum">USP ADMIN</span><h3>Service approval queue</h3>
+  <p class="muted">Review seller listings before they become public.</p>
+  <div id="adminApprovalList"><p class="muted">Loading approval queue…</p></div>
+ </div>
 </section><section class="wrap section" id="categories"><div class="sectionhead"><div><h2>Explore categories</h2><p>Find the skills you need in one place.</p></div></div><div class="categories" id="categoryGrid">
 <a class="category" href="#services" data-filter="AI Video Creation"><span class="caticon">🤖</span><span><strong>AI Video Creation</strong><small>AI-powered content</small></span></a>
 <a class="category" href="#services" data-filter="Video Editing"><span class="caticon">🎬</span><span><strong>Video Editing</strong><small>Polished videos</small></span></a>
@@ -162,6 +167,7 @@ window.USP_SUPABASE_CONFIG = {
    if(!logout){logout=document.createElement('button');logout.id='uspLogout';logout.type='button';logout.className='btn secondary';logout.textContent='Log out';actions.appendChild(logout);logout.addEventListener('click',async()=>{if(client){const {error}=await client.auth.signOut();if(error){alert(error.message);return;}}window.location.reload();});}
  }
  async function loadDashboard(user){
+   loadAdminApprovals(user);
    const section=document.getElementById('accountDashboard');
    section.classList.remove('hidden');
    document.getElementById('dashboardGreeting').textContent='Welcome to USP';
@@ -216,6 +222,45 @@ window.USP_SUPABASE_CONFIG = {
     }catch(err){msg.textContent='Save failed: '+(err.message||'Please try again.');}
     finally{save.disabled=false;save.textContent='Save profile';}
    };
+ }
+ async function loadAdminApprovals(user){
+   const panel=document.getElementById('adminApprovalPanel');
+   const list=document.getElementById('adminApprovalList');
+   try{
+    const {data:admin,error:adminError}=await client.from('usp_admins').select('user_id').eq('user_id',user.id).maybeSingle();
+    if(adminError)throw adminError;
+    if(!admin){panel.classList.add('hidden');return;}
+    panel.classList.remove('hidden');
+    const {data:items,error}=await client.from('services').select('id,seller_id,title,description,category,price,delivery_time_minutes,created_at').eq('status','pending').order('created_at',{ascending:true}).limit(100);
+    if(error)throw error;
+    list.replaceChildren();
+    if(!items?.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='No pending services right now.';list.appendChild(empty);return;}
+    items.forEach(item=>{
+     const card=document.createElement('article');card.className='step';card.style.cssText='margin:12px 0;padding:16px;border:1px solid var(--line);border-radius:14px';
+     const title=document.createElement('h4');title.textContent=item.title;
+     const desc=document.createElement('p');desc.className='muted';desc.textContent=item.description;
+     const meta=document.createElement('p');meta.className='muted';meta.textContent=(item.category||'Other')+' · '+Number(item.price).toFixed(2)+' USDT · Seller '+item.seller_id;
+     const reason=document.createElement('input');reason.className='auth-input';reason.placeholder='Rejection reason (required only to reject)';
+     const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:10px';
+     const approve=document.createElement('button');approve.type='button';approve.className='btn';approve.textContent='Approve';
+     const reject=document.createElement('button');reject.type='button';reject.className='btn secondary';reject.textContent='Reject';
+     const status=document.createElement('p');status.className='auth-message';
+     approve.addEventListener('click',async()=>{
+      approve.disabled=true;reject.disabled=true;status.textContent='Approving…';
+      const {error:updateError}=await client.from('services').update({status:'approved',approved_at:new Date().toISOString(),approved_by:user.id,rejection_reason:null}).eq('id',item.id).eq('status','pending');
+      if(updateError){status.textContent='Approval failed: '+updateError.message;approve.disabled=false;reject.disabled=false;return;}
+      card.remove();if(!list.querySelector('article'))list.textContent='No pending services right now.';loadPublicServices();
+     });
+     reject.addEventListener('click',async()=>{
+      const why=reason.value.trim();if(!why){status.textContent='Please enter a rejection reason.';return;}
+      approve.disabled=true;reject.disabled=true;status.textContent='Rejecting…';
+      const {error:updateError}=await client.from('services').update({status:'rejected',approved_by:user.id,rejection_reason:why}).eq('id',item.id).eq('status','pending');
+      if(updateError){status.textContent='Rejection failed: '+updateError.message;approve.disabled=false;reject.disabled=false;return;}
+      card.remove();if(!list.querySelector('article'))list.textContent='No pending services right now.';
+     });
+     actions.append(approve,reject);card.append(title,desc,meta,reason,actions,status);list.appendChild(card);
+    });
+   }catch(err){panel.classList.remove('hidden');list.textContent='Admin queue error: '+(err.message||'Unable to load approvals.');}
  }
  async function loadPublicServices(){
    const grid=document.getElementById('serviceGrid');
