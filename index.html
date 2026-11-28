@@ -45,6 +45,19 @@
    <div class="workspace-list"><div> <strong>01</strong><span><b>Profile</b><small>Set up your public identity.</small></span><em>Available</em></div><div><strong>02</strong><span><b id="workspaceSecond">Browse services</b><small id="workspaceSecondDesc">Discover services from sellers.</small></span><em>Coming next</em></div><div><strong>03</strong><span><b id="workspaceThird">Orders</b><small>Track work and communication.</small></span><em>Coming next</em></div></div>
   </div>
  </div>
+ <div class="dashboard-grid marketplace-tools">
+  <div class="step" id="sellerPublishCard"><span class="stepnum">SELLER TOOLS</span><h3>Publish a service</h3><p class="muted">Add a clear service listing for buyers to discover.</p>
+   <form id="serviceForm" class="profile-form">
+    <label for="serviceTitle">Service title</label><input class="auth-input" id="serviceTitle" maxlength="120" required placeholder="e.g. I will edit professional YouTube videos">
+    <label for="serviceDescription">Description</label><textarea class="auth-input" id="serviceDescription" maxlength="2000" rows="4" required placeholder="Explain what the buyer will receive."></textarea>
+    <label for="serviceCategory">Category</label><select class="auth-input" id="serviceCategory"><option>AI Video Creation</option><option>Video Editing</option><option>YouTube Services</option><option>Social Media</option><option>Graphic Design</option><option>Web Development</option><option>Digital Marketing</option><option>Writing</option><option>Other</option></select>
+    <label for="servicePrice">Price (USD)</label><input class="auth-input" id="servicePrice" type="number" min="1" max="100000" step="0.01" required placeholder="25">
+    <label for="serviceDelivery">Delivery time (days)</label><input class="auth-input" id="serviceDelivery" type="number" min="1" max="365" value="3" required>
+    <button class="btn auth-submit" id="servicePublish" type="submit">Publish service</button><p class="auth-message" id="serviceMessage" aria-live="polite"></p>
+   </form>
+  </div>
+  <div class="step"><span class="stepnum">YOUR LISTINGS</span><h3>My published services</h3><div id="myServiceList" class="my-service-list"><p class="muted">Your published services will appear here.</p></div></div>
+ </div>
 </section><section class="wrap section" id="categories"><div class="sectionhead"><div><h2>Explore categories</h2><p>Find the skills you need in one place.</p></div></div><div class="categories" id="categoryGrid">
 <a class="category" href="#services" data-filter="AI Video Creation"><span class="caticon">🤖</span><span><strong>AI Video Creation</strong><small>AI-powered content</small></span></a>
 <a class="category" href="#services" data-filter="Video Editing"><span class="caticon">🎬</span><span><strong>Video Editing</strong><small>Polished videos</small></span></a>
@@ -73,7 +86,7 @@ updateThemeButton();
 toggle.addEventListener('click',()=>{const next=root.dataset.theme==='dark'?'light':'dark';root.dataset.theme=next;localStorage.setItem('usp-theme',next);updateThemeButton();});
 document.getElementById('year').textContent=new Date().getFullYear();
 const input=document.getElementById('searchInput'), cards=[...document.querySelectorAll('.service')], count=document.getElementById('resultCount');
-function filterServices(term){let shown=0;cards.forEach(card=>{const match=(card.innerText+' '+card.dataset.category).toLowerCase().includes(term.toLowerCase());card.classList.toggle('hidden',!match);if(match)shown++;});let empty=document.getElementById('emptyResult');if(!shown){if(!empty){empty=document.createElement('div');empty.id='emptyResult';empty.className='empty';empty.textContent='No demo services match that search yet. Try another keyword.';document.getElementById('serviceGrid').appendChild(empty);}}else if(empty)empty.remove();count.textContent=shown+' demo service'+(shown===1?'':'s');}
+function filterServices(term){let shown=0;const cards=[...document.querySelectorAll('.service')];cards.forEach(card=>{const match=(card.innerText+' '+card.dataset.category).toLowerCase().includes(term.toLowerCase());card.classList.toggle('hidden',!match);if(match)shown++;});let empty=document.getElementById('emptyResult');if(!shown){if(!empty){empty=document.createElement('div');empty.id='emptyResult';empty.className='empty';empty.textContent='No demo services match that search yet. Try another keyword.';document.getElementById('serviceGrid').appendChild(empty);}}else if(empty)empty.remove();count.textContent=shown+' demo service'+(shown===1?'':'s');}
 document.getElementById('searchForm').addEventListener('submit',e=>{e.preventDefault();filterServices(input.value);document.getElementById('services').scrollIntoView({behavior:'smooth'});});
 document.querySelectorAll('[data-filter]').forEach(link=>link.addEventListener('click',()=>{input.value=link.dataset.filter;filterServices(link.dataset.filter);}));
 </script>
@@ -101,7 +114,7 @@ document.querySelectorAll('[data-filter]').forEach(link=>link.addEventListener('
   </section>
 </div>
 <style>
-.dashboard-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.profile-form label{display:block;font-size:13px;font-weight:750;margin:12px 0 6px}.workspace-list{display:grid;gap:12px;margin-top:20px}.workspace-list>div{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--line);border-radius:13px}.workspace-list>div>strong{color:var(--blue);font-size:13px}.workspace-list span{display:grid;flex:1}.workspace-list small{color:var(--muted)}.workspace-list em{font-size:11px;font-style:normal;color:var(--muted);white-space:nowrap}@media(max-width:700px){.dashboard-grid{grid-template-columns:1fr}}.auth-overlay{position:fixed;inset:0;z-index:50;background:rgba(5,12,25,.65);backdrop-filter:blur(7px);display:grid;place-items:center;padding:18px;overflow-y:auto;overscroll-behavior:contain}
+.dashboard-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px} .profile-form textarea{resize:vertical}.my-service-list{display:grid;gap:10px;margin-top:14px}.my-service-item{padding:12px;border:1px solid var(--line);border-radius:12px}.my-service-item strong{display:block}.my-service-item small{color:var(--muted)}.profile-form label{display:block;font-size:13px;font-weight:750;margin:12px 0 6px}.workspace-list{display:grid;gap:12px;margin-top:20px}.workspace-list>div{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--line);border-radius:13px}.workspace-list>div>strong{color:var(--blue);font-size:13px}.workspace-list span{display:grid;flex:1}.workspace-list small{color:var(--muted)}.workspace-list em{font-size:11px;font-style:normal;color:var(--muted);white-space:nowrap}@media(max-width:700px){.dashboard-grid{grid-template-columns:1fr}}.auth-overlay{position:fixed;inset:0;z-index:50;background:rgba(5,12,25,.65);backdrop-filter:blur(7px);display:grid;place-items:center;padding:18px;overflow-y:auto;overscroll-behavior:contain}
 .auth-overlay.hidden{display:none!important}.auth-panel{position:relative;width:min(440px,100%);max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);overflow-y:auto;overscroll-behavior:contain;margin:auto 0;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:24px;padding:30px;box-shadow:0 25px 80px rgba(0,0,0,.3)}
 @media(max-width:520px){.auth-overlay{place-items:start center;padding:12px}.auth-panel{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);padding:22px 20px;border-radius:18px}.auth-panel h2{font-size:24px;margin-top:14px}.auth-tabs{margin:16px 0}.auth-terms{margin-top:14px}}
 .auth-close{position:absolute;right:17px;top:13px;border:0;background:transparent;color:var(--muted);font-size:28px;cursor:pointer}
@@ -164,6 +177,29 @@ window.USP_SUPABASE_CONFIG = {
     updateRoleUI(profile.account_type||'buyer');
     msg.textContent='';
    }catch(err){msg.textContent='Could not load profile: '+(err.message||'Please refresh and try again.');}
+   const serviceForm=document.getElementById('serviceForm');
+   const serviceMsg=document.getElementById('serviceMessage');
+   const myList=document.getElementById('myServiceList');
+   function safeText(value){return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+   async function refreshMyServices(){
+    const {data,error}=await client.from('services').select('id,title,description,category,price,delivery_days,created_at').eq('seller_id',user.id).order('created_at',{ascending:false});
+    if(error){myList.textContent='Could not load listings: '+error.message;return;}
+    if(!data.length){myList.innerHTML='<p class="muted">You have not published any services yet.</p>';return;}
+    myList.innerHTML=data.map(item=>'<div class="my-service-item"><strong>'+safeText(item.title)+'</strong><small>'+safeText(item.category)+' · $'+Number(item.price).toFixed(2)+' · '+Number(item.delivery_days)+' day(s)</small><p>'+safeText(item.description)+'</p></div>').join('');
+   }
+   serviceForm.onsubmit=async e=>{
+    e.preventDefault();
+    if(document.getElementById('profileRole').value!=='seller'){serviceMsg.textContent='Switch your account to Seller to publish a service.';return;}
+    const publish=document.getElementById('servicePublish');publish.disabled=true;publish.textContent='Publishing…';serviceMsg.textContent='';
+    const listing={seller_id:user.id,title:document.getElementById('serviceTitle').value.trim(),description:document.getElementById('serviceDescription').value.trim(),category:document.getElementById('serviceCategory').value,price:Number(document.getElementById('servicePrice').value),delivery_days:Number(document.getElementById('serviceDelivery').value)};
+    try{
+     const {error}=await client.from('services').insert(listing);if(error)throw error;
+     serviceForm.reset();document.getElementById('serviceDelivery').value=3;serviceMsg.textContent='Service published successfully.';
+     await refreshMyServices();await loadPublicServices();
+    }catch(err){serviceMsg.textContent='Publish failed: '+(err.message||'Please try again.');}
+    finally{publish.disabled=false;publish.textContent='Publish service';}
+   };
+   await refreshMyServices();
    form.onsubmit=async e=>{
     e.preventDefault();const save=document.getElementById('profileSave');save.disabled=true;save.textContent='Saving…';msg.textContent='';
     const payload={id:user.id,full_name:document.getElementById('profileFullName').value.trim(),username:document.getElementById('profileUsername').value.trim()||null,country:document.getElementById('profileCountry').value.trim()||null,account_type:document.getElementById('profileRole').value};
@@ -175,6 +211,26 @@ window.USP_SUPABASE_CONFIG = {
     finally{save.disabled=false;save.textContent='Save profile';}
    };
  }
+ async function loadPublicServices(){
+   const grid=document.getElementById('serviceGrid');
+   const {data,error}=await client.from('services').select('id,title,description,category,price,delivery_days').order('created_at',{ascending:false}).limit(60);
+   if(error){console.warn('Could not load public services:',error.message);return;}
+   grid.querySelectorAll('[data-live-service="true"]').forEach(el=>el.remove());
+   const iconMap={'Video Editing':'🎬','AI Video Creation':'🤖','YouTube Services':'▶️','Social Media':'📱','Graphic Design':'🎨','Web Development':'💻','Digital Marketing':'📈','Writing':'✍️'};
+   data.forEach(item=>{
+    const article=document.createElement('article');article.className='service';article.dataset.category=item.category||'Other';article.dataset.liveService='true';
+    const visual=document.createElement('div');visual.className='servicevisual';visual.textContent=iconMap[item.category]||'✨';
+    const body=document.createElement('div');body.className='servicebody';
+    const seller=document.createElement('div');seller.className='seller';seller.textContent='USP Seller · '+(item.category||'Other');
+    const heading=document.createElement('h3');heading.textContent=item.title;
+    const description=document.createElement('p');description.className='muted';description.textContent=item.description;description.style.fontSize='13px';
+    const foot=document.createElement('div');foot.className='servicefoot';
+    const delivery=document.createElement('span');delivery.className='muted';delivery.textContent='Delivery '+item.delivery_days+' day(s)';
+    const price=document.createElement('span');price.className='price';price.textContent='$'+Number(item.price).toFixed(2);
+    foot.append(delivery,price);body.append(seller,heading,description,foot);article.append(visual,body);grid.prepend(article);
+   });
+   filterServices(input.value);count.textContent=grid.querySelectorAll('.service:not(.hidden)').length+' services';
+ }
  function updateRoleUI(role){
    const seller=role==='seller';
    document.getElementById('dashboardRole').textContent=seller?'SELLER ACCOUNT':'BUYER ACCOUNT';
@@ -183,6 +239,7 @@ window.USP_SUPABASE_CONFIG = {
    document.getElementById('workspaceSecond').textContent=seller?'Create a service':'Browse services';
    document.getElementById('workspaceSecondDesc').textContent=seller?'Publish your first service listing.':'Discover services from sellers.';
    document.getElementById('workspaceThird').textContent=seller?'Manage orders':'My orders';
+   const publishCard=document.getElementById('sellerPublishCard');if(publishCard)publishCard.classList.toggle('hidden',!seller);
  }
  document.getElementById('profileRole').addEventListener('change',e=>updateRoleUI(e.target.value));
  function open(next){overlay.classList.remove('hidden');setMode(next);document.getElementById('authEmail').focus();}
@@ -192,6 +249,7 @@ window.USP_SUPABASE_CONFIG = {
  loginTab.addEventListener('click',()=>setMode('login'));signupTab.addEventListener('click',()=>setMode('signup'));
  document.addEventListener('keydown',e=>{if(e.key==='Escape')overlay.classList.add('hidden');});
  if(client){
+   loadPublicServices();
    client.auth.getSession().then(({data})=>{if(data.session)showSignedIn(data.session.user);});
    client.auth.onAuthStateChange((_event,session)=>{if(session)showSignedIn(session.user);});
  }
