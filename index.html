@@ -114,12 +114,27 @@ window.USP_SUPABASE_CONFIG = {
  let client=null;
  if(configured && window.supabase) client=window.supabase.createClient(window.USP_SUPABASE_CONFIG.url,window.USP_SUPABASE_CONFIG.anonKey);
  function setMode(next){mode=next;const signup=mode==='signup';loginTab.classList.toggle('active',!signup);signupTab.classList.toggle('active',signup);nameInput.classList.toggle('hidden',!signup);nameLabel.classList.toggle('hidden',!signup);nameInput.required=signup;typeWrap.classList.toggle('hidden',!signup);submit.textContent=signup?'Create account':'Log in';title.textContent=signup?'Create your USP account':'Welcome to USP';subtitle.textContent=signup?'Join as a buyer or seller.':'Sign in to continue to your marketplace account.';password.autocomplete=signup?'new-password':'current-password';message.textContent='';}
+ function showSignedIn(user){
+   if(!user)return;
+   overlay.classList.add('hidden');
+   const actions=document.querySelector('.navactions');
+   let account=document.getElementById('uspAccountStatus');
+   if(!account){account=document.createElement('span');account.id='uspAccountStatus';account.style.cssText='font-size:13px;font-weight:750;color:var(--green);padding:8px 10px';actions.appendChild(account);}
+   account.textContent='Signed in';
+   document.querySelectorAll('[data-auth]').forEach(el=>el.classList.add('hidden'));
+   let logout=document.getElementById('uspLogout');
+   if(!logout){logout=document.createElement('button');logout.id='uspLogout';logout.type='button';logout.className='btn secondary';logout.textContent='Log out';actions.appendChild(logout);logout.addEventListener('click',async()=>{if(client){const {error}=await client.auth.signOut();if(error){alert(error.message);return;}}window.location.reload();});}
+ }
  function open(next){overlay.classList.remove('hidden');setMode(next);document.getElementById('authEmail').focus();}
  document.querySelectorAll('[data-auth]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();open(el.dataset.auth);}));
  document.getElementById('authClose').addEventListener('click',()=>overlay.classList.add('hidden'));
  overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.classList.add('hidden');});
  loginTab.addEventListener('click',()=>setMode('login'));signupTab.addEventListener('click',()=>setMode('signup'));
  document.addEventListener('keydown',e=>{if(e.key==='Escape')overlay.classList.add('hidden');});
+ if(client){
+   client.auth.getSession().then(({data})=>{if(data.session)showSignedIn(data.session.user);});
+   client.auth.onAuthStateChange((_event,session)=>{if(session)showSignedIn(session.user);});
+ }
  form.addEventListener('submit',async e=>{
    e.preventDefault();message.textContent='';
    if(!client){message.textContent=(!window.USP_SUPABASE_CONFIG || !window.USP_SUPABASE_CONFIG.anonKey || window.USP_SUPABASE_CONFIG.anonKey.includes('PASTE_'))?'Supabase key file is not loading. Refresh the page after a minute.':'Supabase library did not load. Check your internet connection or browser content blocker, then refresh.';return;}
@@ -131,10 +146,12 @@ window.USP_SUPABASE_CONFIG = {
       const {data,error}=await client.auth.signUp({email,password:pass,options:{emailRedirectTo:window.location.origin+window.location.pathname,data:{full_name:fullName,account_type:accountType}}});
       if(error) throw error;
       message.textContent=data.session?'Account created. You are signed in.':'Account created. Please check your email to confirm your account.';
+      if(data.session)showSignedIn(data.session.user);
     }else{
       const {data,error}=await client.auth.signInWithPassword({email,password:pass});
       if(error) throw error;
       message.textContent='You are signed in. Welcome back!';
+      showSignedIn(data.user);
     }
    }catch(err){message.textContent=err.message||'Something went wrong. Please try again.';}
    finally{submit.disabled=false;submit.textContent=mode==='signup'?'Create account':'Log in';}
