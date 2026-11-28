@@ -47,6 +47,9 @@ begin
     raise exception 'This seller cannot accept new orders.';
   end if;
 
+  -- Serialize purchases for this buyer so two simultaneous accepts cannot overspend.
+  perform pg_advisory_xact_lock(hashtextextended(v_buyer::text, 0));
+
   select coalesce(sum(amount), 0) into v_available
   from public.usp_wallet_ledger
   where user_id = v_buyer and status = 'available';
@@ -72,7 +75,7 @@ begin
   insert into public.usp_wallet_ledger (
     user_id, order_id, entry_type, amount, status, description
   ) values (
-    v_buyer, v_order_id, 'buyer_order_debit', -v_total, 'completed',
+    v_buyer, v_order_id, 'buyer_order_debit', -v_total, 'available',
     'Order payment including 3% buyer fee'
   );
 
