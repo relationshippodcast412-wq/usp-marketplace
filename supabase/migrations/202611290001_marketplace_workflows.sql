@@ -12,7 +12,8 @@ alter table public.services
     check (status in ('pending','approved','rejected','suspended')),
   add column if not exists approved_at timestamptz,
   add column if not exists approved_by uuid references auth.users(id),
-  add column if not exists rejection_reason text;
+  add column if not exists rejection_reason text,
+  add column if not exists delivery_time_minutes integer not null default 4320 check (delivery_time_minutes between 1 and 525600);
 
 create index if not exists services_status_created_idx
   on public.services(status, created_at desc);
@@ -122,18 +123,15 @@ create policy "sellers can create offers"
       select 1 from public.services s
       where s.id = service_id and s.seller_id = auth.uid() and s.status = 'approved'
     )
-    and exists (
+    and not exists (
       select 1 from public.seller_shop_status ss
-      where ss.seller_id = auth.uid() and ss.status = 'active'
+      where ss.seller_id = auth.uid() and ss.status = 'suspended'
     )
   );
 
-create policy "offer participants can respond"
-  on public.service_offers for update to authenticated
-  using (buyer_id = auth.uid() or seller_id = auth.uid()
-    or exists (select 1 from public.usp_admins a where a.user_id = auth.uid()))
-  with check (buyer_id = auth.uid() or seller_id = auth.uid()
-    or exists (select 1 from public.usp_admins a where a.user_id = auth.uid()));
+-- Offer acceptance/rejection must be implemented with a server-side RPC that
+-- atomically checks wallet funds, computes fees, and creates the order.
+-- No direct UPDATE policy is granted to buyers/sellers for offer rows.
 
 create policy "buyers can read own deposits"
   on public.usp_deposits for select to authenticated
