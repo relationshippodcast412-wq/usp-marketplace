@@ -50,7 +50,7 @@
    <form id="serviceForm" class="profile-form">
     <label for="serviceTitle">Service title</label><input class="auth-input" id="serviceTitle" maxlength="120" required placeholder="e.g. I will edit professional YouTube videos">
     <label for="serviceDescription">Description</label><textarea class="auth-input" id="serviceDescription" maxlength="2000" rows="4" required placeholder="Explain what the buyer will receive."></textarea>
-    <label for="serviceCategory">Category</label><select class="auth-input" id="serviceCategory"><option>AI Video Creation</option><option>Video Editing</option><option>YouTube Services</option><option>Social Media</option><option>Graphic Design</option><option>Web Development</option><option>Digital Marketing</option><option>Writing</option><option>Other</option></select>
+    <label for="serviceCategory">Category</label><select class="auth-input" id="serviceCategory"><option>AI Video Creation</option><option>Video Editing</option><option>CapCut Editing</option><option>TikTok Services</option><option>YouTube Services</option><option>Facebook Services</option><option>Social Media</option><option>Social Media Management</option><option>Monetization Support</option><option>Graphic Design</option><option>Web Development</option><option>Digital Marketing</option><option>Writing</option><option>Other</option></select>
     <label for="servicePrice">Price (USD)</label><input class="auth-input" id="servicePrice" type="number" min="1" max="100000" step="0.01" required placeholder="25">
     <label for="serviceDelivery">Delivery time (days)</label><input class="auth-input" id="serviceDelivery" type="number" min="1" max="365" value="3" required>
     <button class="btn auth-submit" id="servicePublish" type="submit">Publish service</button><p class="auth-message" id="serviceMessage" aria-live="polite"></p>
@@ -67,6 +67,12 @@
 <a class="category" href="#services" data-filter="Web Development"><span class="caticon">💻</span><span><strong>Web Development</strong><small>Websites & apps</small></span></a>
 <a class="category" href="#services" data-filter="Digital Marketing"><span class="caticon">📈</span><span><strong>Digital Marketing</strong><small>Reach more people</small></span></a>
 <a class="category" href="#services" data-filter="Writing"><span class="caticon">✍️</span><span><strong>Writing & Translation</strong><small>Words that connect</small></span></a>
+<a class="category" href="#services" data-filter="TikTok Services"><span class="caticon">♪</span><span><strong>TikTok Services</strong><small>Content, setup & growth</small></span></a>
+<a class="category" href="#services" data-filter="Facebook Services"><span class="caticon">f</span><span><strong>Facebook Services</strong><small>Pages, Reels & setup</small></span></a>
+<a class="category" href="#services" data-filter="YouTube Services"><span class="caticon">▶</span><span><strong>YouTube Services</strong><small>Channel, SEO & thumbnails</small></span></a>
+<a class="category" href="#services" data-filter="CapCut Editing"><span class="caticon">✂️</span><span><strong>CapCut Editing</strong><small>Shorts, Reels & templates</small></span></a>
+<a class="category" href="#services" data-filter="Monetization Support"><span class="caticon">💰</span><span><strong>Monetization Support</strong><small>Eligibility & setup guidance</small></span></a>
+<a class="category" href="#services" data-filter="Social Media Management"><span class="caticon">📊</span><span><strong>Social Media Management</strong><small>Planning & scheduling</small></span></a>
 </div></section>
 <section class="wrap section" id="services"><div class="sectionhead"><div><h2>Featured services</h2><p>Example listings to preview the marketplace experience.</p></div><span class="muted" id="resultCount">3 demo services</span></div>
 <div class="services" id="serviceGrid">
@@ -216,7 +222,7 @@ window.USP_SUPABASE_CONFIG = {
    const {data,error}=await client.from('services').select('id,title,description,category,price,delivery_days').order('created_at',{ascending:false}).limit(60);
    if(error){console.warn('Could not load public services:',error.message);return;}
    grid.querySelectorAll('[data-live-service="true"]').forEach(el=>el.remove());
-   const iconMap={'Video Editing':'🎬','AI Video Creation':'🤖','YouTube Services':'▶️','Social Media':'📱','Graphic Design':'🎨','Web Development':'💻','Digital Marketing':'📈','Writing':'✍️'};
+   const iconMap={'Video Editing':'🎬','CapCut Editing':'✂️','AI Video Creation':'🤖','TikTok Services':'♪','YouTube Services':'▶️','Facebook Services':'f','Social Media':'📱','Social Media Management':'📊','Monetization Support':'💰','Graphic Design':'🎨','Web Development':'💻','Digital Marketing':'📈','Writing':'✍️'};
    data.forEach(item=>{
     const article=document.createElement('article');article.className='service';article.dataset.category=item.category||'Other';article.dataset.liveService='true';
     const visual=document.createElement('div');visual.className='servicevisual';visual.textContent=iconMap[item.category]||'✨';
