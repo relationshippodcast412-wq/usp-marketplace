@@ -242,8 +242,13 @@ window.USP_SUPABASE_CONFIG = {
     e.preventDefault();
     if(document.getElementById('profileRole').value!=='seller'){serviceMsg.textContent='Switch your account to Seller to publish a service.';return;}
     const publish=document.getElementById('servicePublish');publish.disabled=true;publish.textContent='Publishing…';serviceMsg.textContent='';
-    const deliveryValue=Number(document.getElementById('serviceDelivery').value);const deliveryUnit=document.getElementById('serviceDeliveryUnit').value;const deliveryMinutes=deliveryValue*(deliveryUnit==='hours'?60:1440);const listing={seller_id:user.id,title:document.getElementById('serviceTitle').value.trim(),description:document.getElementById('serviceDescription').value.trim(),category:document.getElementById('serviceCategory').value,price:Number(document.getElementById('servicePrice').value),delivery_days:Math.max(1,Math.ceil(deliveryMinutes/1440)),delivery_time_minutes:deliveryMinutes,status:'pending'};
+    const deliveryValue=Number(document.getElementById('serviceDelivery').value);const deliveryUnit=document.getElementById('serviceDeliveryUnit').value;const deliveryMinutes=deliveryValue*(deliveryUnit==='hours'?60:1440);const files=[...document.getElementById('serviceImages').files];
+    if(!files.length||files.length>3){serviceMsg.textContent='Upload at least 1 and maximum 3 images.';return;}
+    if(files.some(f=>!/^image\\/(jpeg|png|webp)$/.test(f.type)||f.size>5242880)){serviceMsg.textContent='Images must be JPG, PNG or WEBP, maximum 5 MB each.';return;}
     try{
+     const imagePaths=[];
+     for(const file of files){const path=user.id+'/'+crypto.randomUUID()+'.'+file.name.split('.').pop().toLowerCase();const {error:uploadError}=await client.storage.from('usp-listing-images').upload(path,file,{contentType:file.type});if(uploadError)throw uploadError;imagePaths.push(path);}
+     const listing={seller_id:user.id,title:document.getElementById('serviceTitle').value.trim(),description:document.getElementById('serviceDescription').value.trim(),category:document.getElementById('serviceCategory').value,price:Number(document.getElementById('servicePrice').value),delivery_days:Math.max(1,Math.ceil(deliveryMinutes/1440)),delivery_time_minutes:deliveryMinutes,status:'pending',image_paths:imagePaths};
      const {error}=await client.from('services').insert(listing);if(error)throw error;
      serviceForm.reset();document.getElementById('serviceDelivery').value=3;document.getElementById('serviceDeliveryUnit').value='days';serviceMsg.textContent='Listing submitted. It will appear publicly after USP admin approval.';
      await refreshMyServices();await loadPublicServices();
@@ -630,19 +635,11 @@ window.USP_SUPABASE_CONFIG = {
    const {error}=await sb.from('profiles').update({date_of_birth:dob}).eq('id',user.id);
    if(error)$('profileMessage').textContent='Profile details saved, but DOB failed: '+error.message;
   },{once:true});
+  const oldLogout=$('uspLogout');if(oldLogout)oldLogout.classList.add('hidden');
+  const status=$('uspAccountStatus');if(status)status.classList.add('hidden');
+  if(!$('profileLogout')){const lo=document.createElement('button');lo.id='profileLogout';lo.type='button';lo.className='btn secondary';lo.textContent='Log out';lo.style.marginTop='16px';$('profileForm').after(lo);lo.onclick=async()=>{await sb.auth.signOut();location.reload();};}
   $('profilePasswordSave').onclick=async()=>{const pw=$('profileNewPassword').value;if(pw.length<8){$('profileMessage').textContent='Password must be at least 8 characters.';return;}const {error}=await sb.auth.updateUser({password:pw});$('profileMessage').textContent=error?'Password update failed: '+error.message:'Password updated successfully.';$('profileNewPassword').value='';};
   $('profileAvatar').addEventListener('change',async()=>{const file=$('profileAvatar').files[0];if(!file)return;if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>5242880){$('profileMessage').textContent='Use JPG, PNG or WEBP up to 5 MB.';return;}const path=user.id+'/avatar-'+Date.now()+'.'+file.name.split('.').pop().toLowerCase();const {error}=await sb.storage.from('usp-listing-images').upload(path,file,{upsert:true,contentType:file.type});if(error){$('profileMessage').textContent=error.message;return;}const {error:pe}=await sb.from('profiles').update({avatar_path:path}).eq('id',user.id);$('profileMessage').textContent=pe?'Avatar saved to storage but profile update failed: '+pe.message:'Profile picture updated.';});
-  $('serviceForm').addEventListener('submit',async e=>{
-   const files=[...$('serviceImages').files];if(!files.length||files.length>3){e.preventDefault();$('serviceMessage').textContent='Upload at least 1 and maximum 3 images.';return;}
-   if(files.some(f=>!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size>5242880)){e.preventDefault();$('serviceMessage').textContent='Each image must be JPG, PNG or WEBP and maximum 5 MB.';return;}
-   e.preventDefault();
-   const btn=$('servicePublish');btn.disabled=true;$('serviceMessage').textContent='Uploading images…';
-   try{const paths=[];for(const file of files){const path=user.id+'/'+crypto.randomUUID()+'.'+file.name.split('.').pop().toLowerCase();const {error}=await sb.storage.from('usp-listing-images').upload(path,file,{contentType:file.type});if(error)throw error;paths.push(path);}
-    const deliveryValue=Number($('serviceDelivery').value),unit=$('serviceDeliveryUnit').value,minutes=deliveryValue*(unit==='hours'?60:1440);
-    const payload={seller_id:user.id,title:$('serviceTitle').value.trim(),description:$('serviceDescription').value.trim(),category:$('serviceCategory').value,price:Number($('servicePrice').value),delivery_days:Math.max(1,Math.ceil(minutes/1440)),delivery_time_minutes:minutes,status:'pending',image_paths:paths};
-    const {error}=await sb.from('services').insert(payload);if(error)throw error;$('serviceMessage').textContent='Listing submitted for USP admin approval.';$('serviceForm').reset();
-   }catch(err){$('serviceMessage').textContent='Listing failed: '+err.message;}finally{btn.disabled=false;}
-  },{once:true});
   const {data:admin}=await sb.from('usp_admins').select('user_id').eq('user_id',user.id).maybeSingle();
   if(admin){$('uspAdminCashouts').classList.remove('hidden');const {data:items,error}=await sb.from('usp_withdrawals').select('*').eq('status','processing').order('requested_at');const target=$('uspAdminCashoutList');if(error){target.textContent=error.message;return;}target.innerHTML='';(items||[]).forEach(x=>{const card=document.createElement('div');card.className='my-service-item';card.innerHTML='<b>'+fmt(x.gross_amount)+' · '+x.network+'</b><p>'+x.destination_address+'</p><p>'+new Date(x.requested_at).toLocaleString()+' · net '+fmt(x.net_amount)+'</p>';const tx=document.createElement('input');tx.className='auth-input';tx.placeholder='Blockchain TX hash after actual transfer';const done=document.createElement('button');done.className='btn';done.textContent='Mark Complete';done.onclick=async()=>{const {error}=await sb.rpc('usp_admin_complete_cashout',{p_withdrawal_id:x.id,p_tx_hash:tx.value.trim()});if(error){alert(error.message);return;}await setUser(user);await loadWallet();};card.append(tx,done);target.append(card);});}
  }
