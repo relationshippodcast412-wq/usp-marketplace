@@ -1,6 +1,8 @@
 -- USP offer negotiation, order number, accept/reject and report workflow
 -- Run after migrations 007-009.
 
+alter table public.service_offers add column if not exists conversation_id uuid references public.usp_conversations(id) on delete set null;
+
 alter table public.orders
  add column if not exists order_number text unique
    default ('USP-' || upper(substr(replace(gen_random_uuid()::text,'-',''),1,10)));
@@ -39,8 +41,8 @@ begin
  end if;
  v_minutes:=p_delivery_value * case p_delivery_unit when 'minutes' then 1 when 'hours' then 60 else 1440 end;
  if v_minutes>525600 then raise exception 'Delivery time cannot exceed 365 days.'; end if;
- insert into public.service_offers(service_id,seller_id,buyer_id,amount,delivery_days,quantity,delivery_value,delivery_unit,warranty_days,message)
- values(v_chat.service_id,v_seller,v_chat.buyer_id,p_final_price,greatest(1,ceil(v_minutes::numeric/1440)::integer),p_quantity,p_delivery_value,p_delivery_unit,coalesce(p_warranty_days,0),p_message)
+ insert into public.service_offers(service_id,seller_id,buyer_id,amount,delivery_days,quantity,delivery_value,delivery_unit,warranty_days,message,conversation_id)
+ values(v_chat.service_id,v_seller,v_chat.buyer_id,p_final_price,greatest(1,ceil(v_minutes::numeric/1440)::integer),p_quantity,p_delivery_value,p_delivery_unit,coalesce(p_warranty_days,0),p_message,p_conversation_id)
  returning id into v_offer;
  return jsonb_build_object('offer_id',v_offer,'quantity',p_quantity,'final_price',p_final_price,'delivery_value',p_delivery_value,'delivery_unit',p_delivery_unit,'warranty_days',coalesce(p_warranty_days,0),'status','pending');
 end; $$;
@@ -98,7 +100,7 @@ begin
  insert into public.usp_wallet_ledger(user_id,order_id,entry_type,amount,status,description)
  values(v_buyer,v_order_id,'buyer_order_debit',-v_total,'available','Order payment including 3% buyer fee');
  update public.service_offers set status='accepted',responded_at=now() where id=p_offer_id;
- update public.usp_conversations set order_id=v_order_id,updated_at=now() where kind='buyer_seller' and buyer_id=v_buyer and seller_id=v_offer.seller_id and service_id=v_offer.service_id;
+ update public.usp_conversations set order_id=v_order_id,updated_at=now() where id=v_offer.conversation_id;
  return jsonb_build_object('order_id',v_order_id,'order_number',v_order_number,'quantity',coalesce(v_offer.quantity,1),'final_price',v_offer.amount,'buyer_fee',v_buyer_fee,'seller_fee',v_seller_fee,'buyer_total',v_total,'delivery_deadline',v_deadline,'warranty_days',coalesce(v_offer.warranty_days,0));
 end; $$;
 
