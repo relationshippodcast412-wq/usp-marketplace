@@ -48,7 +48,7 @@ begin
   raise exception 'Admin access required.';
  end if;
  return public.usp_system_release_matured_wallet_holds();
-end; $;
+end; $$;
 revoke all on function public.usp_admin_release_matured_wallet_holds() from public, anon;
 grant execute on function public.usp_admin_release_matured_wallet_holds() to authenticated;
 
