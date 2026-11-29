@@ -48,15 +48,19 @@
  <div class="dashboard-grid">
   <div class="step"><span class="stepnum">YOUR ACCOUNT</span><h3>Profile details</h3><p class="muted">Keep your information up to date so other members can recognize you.</p>
    <form id="profileForm" class="profile-form">
-    <label for="profileFullName">Full name</label><input class="auth-input" id="profileFullName" maxlength="100" required placeholder="Your full name">
-    <label for="profileUsername">Username</label><input class="auth-input" id="profileUsername" maxlength="30" placeholder="Choose a username">
-    <label for="profileCountry">Country</label><input class="auth-input" id="profileCountry" maxlength="80" placeholder="e.g. Pakistan">
-    <label for="profileDob">Date of Birth</label><input class="auth-input" id="profileDob" type="date">
-    <label for="profileAvatar">Profile Picture</label><input class="auth-input" id="profileAvatar" type="file" accept="image/jpeg,image/png,image/webp">
-    <label for="profileNewPassword">Change Password</label><input class="auth-input" id="profileNewPassword" type="password" minlength="8" placeholder="New password (optional)">
-    <button class="btn secondary" id="profilePasswordSave" type="button">Update Password</button>
-    <label for="profileRole">I want to</label><select class="auth-input" id="profileRole"><option value="buyer">Buy services</option><option value="seller">Sell my services</option></select>
-    <button class="btn auth-submit" id="profileSave" type="submit">Save profile</button><p class="auth-message" id="profileMessage" aria-live="polite"></p>
+    <div class="profile-fields">
+     <div class="profile-field"><label for="profileFullName">Full Name</label><input class="auth-input" id="profileFullName" maxlength="100" required placeholder="Your full name"></div>
+     <div class="profile-field"><label for="profileUsername">Username</label><input class="auth-input" id="profileUsername" maxlength="30" placeholder="Choose a username"></div>
+     <div class="profile-field"><label for="profileCountry">Country</label><input class="auth-input" id="profileCountry" maxlength="80" placeholder="e.g. Pakistan"></div>
+     <div class="profile-field"><label for="profilePhone">Phone Number</label><input class="auth-input" id="profilePhone" type="tel" maxlength="30" autocomplete="tel" placeholder="+92 300 1234567"></div>
+     <div class="profile-field"><label for="profileEmail">Email / Gmail</label><input class="auth-input" id="profileEmail" type="email" readonly aria-readonly="true"></div>
+     <div class="profile-field"><label for="profileNewPassword">Change Password</label><input class="auth-input" id="profileNewPassword" type="password" minlength="8" autocomplete="new-password" placeholder="New password (min. 8 characters)"><button class="btn secondary" id="profilePasswordSave" type="button" style="width:100%;margin-top:8px">Update Password</button></div>
+     <div class="profile-field"><label for="profileDob">Date of Birth</label><input class="auth-input" id="profileDob" type="date"></div>
+     <div class="profile-field"><label for="profileAvatar">Profile Picture</label><input class="auth-input" id="profileAvatar" type="file" accept="image/jpeg,image/png,image/webp"></div>
+     <div class="profile-field profile-field-full"><label for="profileRole">Account type</label><select class="auth-input" id="profileRole"><option value="buyer">Buy services</option><option value="seller">Sell my services</option></select></div>
+     <button class="btn auth-submit profile-field-full" id="profileSave" type="submit">Save profile</button>
+     <p class="auth-message profile-field-full" id="profileMessage" aria-live="polite"></p>
+    </div>
    </form>
   </div>
   <div class="step"><span class="stepnum">NEXT ON USP</span><h3 id="roleHeading">Your marketplace workspace</h3><p id="roleDescription">Your profile is the first step. More marketplace tools will appear here as they are built.</p>
@@ -172,16 +176,33 @@ document.querySelectorAll('[data-filter]').forEach(link=>link.addEventListener('
       <input id="authEmail" class="auth-input" type="email" autocomplete="email" placeholder="you@example.com" required>
       <label for="authPassword">Password</label>
       <input id="authPassword" class="auth-input" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" required>
+      <button type="button" id="forgotPassword" class="auth-forgot">Forgot password?</button>
       <div id="accountTypeWrap" class="hidden"><label for="accountType">I want to</label><select id="accountType" class="auth-input"><option value="buyer">Buy services</option><option value="seller">Sell my services</option></select></div>
       <button class="btn secondary" id="uspGoogleAuth" type="button" style="width:100%;margin-top:12px">Continue with Google</button>
       <button class="btn auth-submit" id="authSubmit" type="submit">Log in</button>
       <p id="authMessage" class="auth-message" aria-live="polite"></p>
     </form>
+    <form id="recoveryForm" class="hidden">
+      <label for="recoveryNewPassword">New password</label>
+      <input id="recoveryNewPassword" class="auth-input" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters" required>
+      <button class="btn auth-submit" type="submit">Save new password</button>
+      <p id="recoveryMessage" class="auth-message" aria-live="polite"></p>
+    </form>
     <p class="auth-terms">By continuing, you agree to use USP respectfully and keep your account secure.</p>
   </section>
 </div>
 <style>
-.dashboard-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px} .profile-form textarea{resize:vertical}.my-service-list{display:grid;gap:10px;margin-top:14px}.my-service-item{padding:12px;border:1px solid var(--line);border-radius:12px}.my-service-item strong{display:block}.my-service-item small{color:var(--muted)}.profile-form label{display:block;font-size:13px;font-weight:750;margin:12px 0 6px}.workspace-list{display:grid;gap:12px;margin-top:20px}.workspace-list>div{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--line);border-radius:13px}.workspace-list>div>strong{color:var(--blue);font-size:13px}.workspace-list span{display:grid;flex:1}.workspace-list small{color:var(--muted)}.workspace-list em{font-size:11px;font-style:normal;color:var(--muted);white-space:nowrap}@media(max-width:700px){.dashboard-grid{grid-template-columns:1fr}}.auth-overlay{position:fixed;inset:0;z-index:50;background:rgba(5,12,25,.65);backdrop-filter:blur(7px);display:grid;place-items:center;padding:18px;overflow-y:auto;overscroll-behavior:contain}
+.dashboard-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px} .profile-form textarea{resize:vertical}
+.profile-fields{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.profile-field{min-width:0}
+.profile-field label{display:block;font-size:13px;font-weight:750;margin:0 0 6px}
+.profile-field .auth-input{width:100%;min-width:0}
+.profile-field-full{grid-column:1/-1}
+.profile-fields .auth-message{margin:0}
+.auth-forgot{display:block;margin:7px 0 0 auto;padding:0;border:0;background:transparent;color:var(--blue);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+#profileEmail{opacity:.8;cursor:not-allowed}
+@media(max-width:767px){.profile-fields{grid-template-columns:1fr;gap:14px}.profile-field-full{grid-column:1}}
+.my-service-list{display:grid;gap:10px;margin-top:14px}.my-service-item{padding:12px;border:1px solid var(--line);border-radius:12px}.my-service-item strong{display:block}.my-service-item small{color:var(--muted)}.profile-form label{display:block;font-size:13px;font-weight:750;margin:12px 0 6px}.workspace-list{display:grid;gap:12px;margin-top:20px}.workspace-list>div{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--line);border-radius:13px}.workspace-list>div>strong{color:var(--blue);font-size:13px}.workspace-list span{display:grid;flex:1}.workspace-list small{color:var(--muted)}.workspace-list em{font-size:11px;font-style:normal;color:var(--muted);white-space:nowrap}@media(max-width:700px){.dashboard-grid{grid-template-columns:1fr}}.auth-overlay{position:fixed;inset:0;z-index:50;background:rgba(5,12,25,.65);backdrop-filter:blur(7px);display:grid;place-items:center;padding:18px;overflow-y:auto;overscroll-behavior:contain}
 .auth-overlay.hidden{display:none!important}.auth-panel{position:relative;width:min(440px,100%);max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);overflow-y:auto;overscroll-behavior:contain;margin:auto 0;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:24px;padding:30px;box-shadow:0 25px 80px rgba(0,0,0,.3)}
 @media(max-width:520px){.auth-overlay{place-items:start center;padding:12px}.auth-panel{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);padding:22px 20px;border-radius:18px}.auth-panel h2{font-size:24px;margin-top:14px}.auth-tabs{margin:16px 0}.auth-terms{margin-top:14px}}
 .auth-close{position:absolute;right:17px;top:13px;border:0;background:transparent;color:var(--muted);font-size:28px;cursor:pointer}
@@ -209,7 +230,7 @@ window.USP_SUPABASE_CONFIG = {
  const configured=window.USP_SUPABASE_CONFIG && window.USP_SUPABASE_CONFIG.anonKey && !window.USP_SUPABASE_CONFIG.anonKey.includes('PASTE_');
  let client=null;
  if(configured && window.supabase) client=window.supabase.createClient(window.USP_SUPABASE_CONFIG.url,window.USP_SUPABASE_CONFIG.anonKey);
- function setMode(next){mode=next;const signup=mode==='signup';loginTab.classList.toggle('active',!signup);signupTab.classList.toggle('active',signup);nameInput.classList.toggle('hidden',!signup);nameLabel.classList.toggle('hidden',!signup);nameInput.required=signup;typeWrap.classList.toggle('hidden',!signup);submit.textContent=signup?'Create account':'Log in';title.textContent=signup?'Create your USP account':'Welcome to USP';subtitle.textContent=signup?'Join as a buyer or seller.':'Sign in to continue to your marketplace account.';password.autocomplete=signup?'new-password':'current-password';message.textContent='';}
+ function setMode(next){mode=next;const signup=mode==='signup';loginTab.classList.toggle('active',!signup);signupTab.classList.toggle('active',signup);nameInput.classList.toggle('hidden',!signup);nameLabel.classList.toggle('hidden',!signup);nameInput.required=signup;typeWrap.classList.toggle('hidden',!signup);document.getElementById('forgotPassword').classList.toggle('hidden',signup);document.getElementById('recoveryForm').classList.add('hidden');form.classList.remove('hidden');document.querySelector('.auth-tabs').classList.remove('hidden');submit.textContent=signup?'Create account':'Log in';title.textContent=signup?'Create your USP account':'Welcome to USP';subtitle.textContent=signup?'Join as a buyer or seller.':'Sign in to continue to your marketplace account.';password.autocomplete=signup?'new-password':'current-password';message.textContent='';}
  function showSignedIn(user){
    if(!user)return;
    overlay.classList.add('hidden');
@@ -241,6 +262,8 @@ window.USP_SUPABASE_CONFIG = {
     document.getElementById('profileFullName').value=profile.full_name||'';
     document.getElementById('profileUsername').value=profile.username||'';
     document.getElementById('profileCountry').value=profile.country||'';
+    document.getElementById('profilePhone').value=user.user_metadata?.phone_number||'';
+    document.getElementById('profileEmail').value=user.email||'';
     document.getElementById('profileRole').value=profile.account_type||'buyer';
     updateRoleUI(profile.account_type||'buyer');
     msg.textContent='';
@@ -279,6 +302,8 @@ window.USP_SUPABASE_CONFIG = {
     try{
      const {error}=await client.from('profiles').upsert(payload,{onConflict:'id'});
      if(error)throw error;
+     const {error:phoneError}=await client.auth.updateUser({data:{...(user.user_metadata||{}),phone_number:document.getElementById('profilePhone').value.trim()}});
+     if(phoneError)throw phoneError;
      updateRoleUI(payload.account_type);msg.textContent='Profile saved successfully.';
     }catch(err){msg.textContent='Save failed: '+(err.message||'Please try again.');}
     finally{save.disabled=false;save.textContent='Save profile';}
@@ -357,13 +382,49 @@ window.USP_SUPABASE_CONFIG = {
  function open(next){overlay.classList.remove('hidden');setMode(next);document.getElementById('authEmail').focus();}
  document.querySelectorAll('[data-auth]').forEach(el=>el.addEventListener('click',e=>{e.preventDefault();open(el.dataset.auth);}));
  document.getElementById('authClose').addEventListener('click',()=>overlay.classList.add('hidden'));
+ document.getElementById('forgotPassword').addEventListener('click',async()=>{
+   if(!client){message.textContent='Password reset is unavailable. Please refresh and try again.';return;}
+   const email=document.getElementById('authEmail').value.trim();
+   if(!email){message.textContent='Enter your email address first.';document.getElementById('authEmail').focus();return;}
+   const button=document.getElementById('forgotPassword');button.disabled=true;message.textContent='Sending password reset email…';
+   try{
+     const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});
+     if(error)throw error;
+     message.textContent='Password reset email sent. Check your inbox and spam folder.';
+   }catch(err){message.textContent=err.message||'Could not send password reset email.';}
+   finally{button.disabled=false;}
+ });
+ document.getElementById('recoveryForm').addEventListener('submit',async e=>{
+   e.preventDefault();const field=document.getElementById('recoveryNewPassword'),status=document.getElementById('recoveryMessage'),button=e.currentTarget.querySelector('button[type="submit"]');
+   if(field.value.length<8){status.textContent='Password must be at least 8 characters.';return;}
+   button.disabled=true;status.textContent='Updating password…';
+   try{
+     const {data,error}=await client.auth.updateUser({password:field.value});
+     if(error)throw error;
+     status.textContent='Password updated successfully. You can now use your new password.';
+     field.value='';
+     if(data?.user)showSignedIn(data.user);
+   }catch(err){status.textContent=err.message||'Password update failed. Please try again.';}
+   finally{button.disabled=false;}
+ });
  overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.classList.add('hidden');});
  loginTab.addEventListener('click',()=>setMode('login'));signupTab.addEventListener('click',()=>setMode('signup'));
  document.addEventListener('keydown',e=>{if(e.key==='Escape')overlay.classList.add('hidden');});
  if(client){
    loadPublicServices();
    client.auth.getSession().then(({data})=>{if(data.session)showSignedIn(data.session.user);});
-   client.auth.onAuthStateChange((_event,session)=>{if(session)showSignedIn(session.user);});
+   client.auth.onAuthStateChange((event,session)=>{
+     if(event==='PASSWORD_RECOVERY'){
+       overlay.classList.remove('hidden');
+       document.querySelector('.auth-tabs').classList.add('hidden');
+       form.classList.add('hidden');
+       document.getElementById('recoveryForm').classList.remove('hidden');
+       title.textContent='Reset your password';
+       subtitle.textContent='Choose a new password for your USP account.';
+       return;
+     }
+     if(session)showSignedIn(session.user);
+   });
  }
  form.addEventListener('submit',async e=>{
    e.preventDefault();message.textContent='';
