@@ -803,7 +803,7 @@ window.USP_SUPABASE_CONFIG = {
  function go(page){show(page,true);}
  document.addEventListener('click',e=>{
   const b=e.target.closest('#uspAccountMenu [data-page]');
-  if(b){e.preventDefault();e.stopImmediatePropagation();$('uspAccountMenu')?.classList.add('hidden');if(b.dataset.page==='logout')return;go(b.dataset.page);}
+  if(b){e.preventDefault();$('uspAccountMenu')?.classList.add('hidden');if(b.dataset.page==='logout')return;e.stopImmediatePropagation();go(b.dataset.page);}
  },true);
  $('uspProfileButton')?.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();$('uspAccountMenu')?.classList.add('hidden');go('profile');},true);
  window.addEventListener('popstate',()=>show(new URL(location.href).searchParams.get('page')||'marketplace',false));
