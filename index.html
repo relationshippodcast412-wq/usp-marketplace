@@ -98,8 +98,17 @@
    <button class="btn" type="submit" id="uspCashoutSubmit">Request Cash Out</button><p id="uspCashoutMessage" class="auth-message"></p>
   </form>
  </div>
+ <div class="step" style="margin-top:16px"><h3>Deposit USDT</h3><p class="muted">Minimum deposit 1 USDT. Deposits remain on hold until USP admin verifies them; approved deposits become withdrawable after 24 hours.</p>
+  <form id="uspDepositForm" class="profile-form">
+   <label for="uspDepositNetwork">Blockchain Network</label><select id="uspDepositNetwork" class="auth-input"><option>TRC20</option><option>ERC20</option><option>BEP20</option><option>POLYGON</option></select>
+   <label for="uspDepositAmount">Amount (USDT)</label><input id="uspDepositAmount" class="auth-input" type="number" min="1" step="0.000001" required>
+   <label for="uspDepositTxid">Transaction Hash / TXID</label><input id="uspDepositTxid" class="auth-input" required>
+   <label for="uspDepositProof">Payment Screenshot</label><input id="uspDepositProof" class="auth-input" type="file" accept="image/jpeg,image/png,image/webp" required>
+   <button class="btn" type="submit" id="uspDepositSubmit">Submit Deposit for Review</button><p id="uspDepositMessage" class="auth-message"></p>
+  </form>
+ </div>
  <div class="step" style="margin-top:16px"><h3>Wallet Analytics & History</h3><div id="uspWalletHistory" class="my-service-list">Loading…</div></div>
- <div class="step hidden" id="uspAdminCashouts" style="margin-top:16px"><h3>Admin Cash-out Queue</h3><div id="uspAdminCashoutList"></div></div>
+ <div class="step hidden" id="uspAdminCashouts" style="margin-top:16px"><h3>Admin Cash-out Queue</h3><div id="uspAdminCashoutList"></div><h3>Admin Deposit Queue</h3><div id="uspAdminDepositList"></div><button class="btn secondary" id="uspReleaseWalletHolds" type="button">Release Matured Holds Now</button><p id="uspAdminWalletMessage" class="auth-message"></p></div>
 </section>
 </section><section class="wrap section" id="categories"><div class="sectionhead"><div><h2>Explore categories</h2><p>Find the skills you need in one place.</p></div></div><div class="categories" id="categoryGrid">
 <a class="category" href="#services" data-filter="AI Video Creation"><span class="caticon">🤖</span><span><strong>AI Video Creation</strong><small>AI-powered content</small></span></a>
@@ -618,6 +627,18 @@ window.USP_SUPABASE_CONFIG = {
   $('uspWalletHistory').innerHTML=rows.length?rows.map(x=>'<div class="my-service-item"><strong>'+String(x.type).replace(/</g,'&lt;')+' · '+fmt(x.amount)+'</strong><small>'+new Date(x.date).toLocaleString()+' · '+x.status+'</small><p class="muted">'+String(x.detail||'').replace(/</g,'&lt;')+'</p></div>').join(''):'No wallet transactions yet.';
  }
  $('uspCashoutAmount').addEventListener('input',()=>{const n=Number($('uspCashoutAmount').value||0);$('uspCashoutPreview').textContent='Fee: '+fmt(n*.01)+' · Net receive: '+fmt(n*.99);});
+ $('uspDepositForm').addEventListener('submit',async e=>{
+  e.preventDefault();const btn=$('uspDepositSubmit'),msg=$('uspDepositMessage'),file=$('uspDepositProof').files[0];btn.disabled=true;msg.textContent='Uploading proof…';
+  try{
+   if(!file||!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>5242880)throw new Error('Upload a JPG, PNG or WEBP screenshot up to 5 MB.');
+   const {data:{user}}=await sb.auth.getUser();if(!user)throw new Error('Please sign in.');
+   const path=user.id+'/'+crypto.randomUUID()+'.'+file.name.split('.').pop().toLowerCase();
+   const {error:uploadError}=await sb.storage.from('usp-deposit-proofs').upload(path,file,{contentType:file.type});if(uploadError)throw uploadError;
+   const row={buyer_id:user.id,network:$('uspDepositNetwork').value,amount:Number($('uspDepositAmount').value),txid:$('uspDepositTxid').value.trim(),screenshot_path:path,status:'pending'};
+   const {error}=await sb.from('usp_deposits').insert(row);if(error)throw error;
+   msg.textContent='Deposit submitted. It will remain on hold until admin verification.';$('uspDepositForm').reset();
+  }catch(err){msg.textContent=err.message||'Deposit submission failed.';}finally{btn.disabled=false;}
+ });
  $('uspCashoutForm').addEventListener('submit',async e=>{
   e.preventDefault();const btn=$('uspCashoutSubmit'),msg=$('uspCashoutMessage');btn.disabled=true;msg.textContent='Submitting request…';
   try{const {data,error}=await sb.rpc('usp_request_cashout',{p_network:$('uspCashoutNetwork').value,p_destination_address:$('uspCashoutAddress').value.trim(),p_gross_amount:Number($('uspCashoutAmount').value)});if(error)throw error;
@@ -641,7 +662,15 @@ window.USP_SUPABASE_CONFIG = {
   $('profilePasswordSave').onclick=async()=>{const pw=$('profileNewPassword').value;if(pw.length<8){$('profileMessage').textContent='Password must be at least 8 characters.';return;}const {error}=await sb.auth.updateUser({password:pw});$('profileMessage').textContent=error?'Password update failed: '+error.message:'Password updated successfully.';$('profileNewPassword').value='';};
   $('profileAvatar').addEventListener('change',async()=>{const file=$('profileAvatar').files[0];if(!file)return;if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>5242880){$('profileMessage').textContent='Use JPG, PNG or WEBP up to 5 MB.';return;}const path=user.id+'/avatar-'+Date.now()+'.'+file.name.split('.').pop().toLowerCase();const {error}=await sb.storage.from('usp-listing-images').upload(path,file,{upsert:true,contentType:file.type});if(error){$('profileMessage').textContent=error.message;return;}const {error:pe}=await sb.from('profiles').update({avatar_path:path}).eq('id',user.id);$('profileMessage').textContent=pe?'Avatar saved to storage but profile update failed: '+pe.message:'Profile picture updated.';});
   const {data:admin}=await sb.from('usp_admins').select('user_id').eq('user_id',user.id).maybeSingle();
-  if(admin){$('uspAdminCashouts').classList.remove('hidden');const {data:items,error}=await sb.from('usp_withdrawals').select('*').eq('status','processing').order('requested_at');const target=$('uspAdminCashoutList');if(error){target.textContent=error.message;return;}target.innerHTML='';(items||[]).forEach(x=>{const card=document.createElement('div');card.className='my-service-item';card.innerHTML='<b>'+fmt(x.gross_amount)+' · '+x.network+'</b><p>'+x.destination_address+'</p><p>'+new Date(x.requested_at).toLocaleString()+' · net '+fmt(x.net_amount)+'</p>';const tx=document.createElement('input');tx.className='auth-input';tx.placeholder='Blockchain TX hash after actual transfer';const done=document.createElement('button');done.className='btn';done.textContent='Mark Complete';done.onclick=async()=>{const {error}=await sb.rpc('usp_admin_complete_cashout',{p_withdrawal_id:x.id,p_tx_hash:tx.value.trim()});if(error){alert(error.message);return;}await setUser(user);await loadWallet();};card.append(tx,done);target.append(card);});}
+  if(admin){
+   $('uspAdminCashouts').classList.remove('hidden');
+   const target=$('uspAdminCashoutList');const {data:items,error}=await sb.from('usp_withdrawals').select('*').eq('status','processing').order('requested_at');
+   if(error){target.textContent=error.message;return;}target.innerHTML='';
+   (items||[]).forEach(x=>{const card=document.createElement('div');card.className='my-service-item';card.innerHTML='<b>'+fmt(x.gross_amount)+' · '+x.network+'</b><p>'+x.destination_address+'</p><p>'+new Date(x.requested_at).toLocaleString()+' · net '+fmt(x.net_amount)+'</p>';const tx=document.createElement('input');tx.className='auth-input';tx.placeholder='Blockchain TX hash after actual transfer';const done=document.createElement('button');done.className='btn';done.textContent='Mark Complete';done.onclick=async()=>{const {error}=await sb.rpc('usp_admin_complete_cashout',{p_withdrawal_id:x.id,p_tx_hash:tx.value.trim()});if(error){alert(error.message);return;}await loadWallet();};const note=document.createElement('input');note.className='auth-input';note.placeholder='Rejection reason';const reject=document.createElement('button');reject.className='btn secondary';reject.textContent='Reject & Refund';reject.onclick=async()=>{const {error}=await sb.rpc('usp_admin_reject_cashout',{p_withdrawal_id:x.id,p_admin_note:note.value.trim()});if(error){alert(error.message);return;}card.remove();};card.append(tx,done,note,reject);target.append(card);});
+   const depTarget=$('uspAdminDepositList');const {data:deposits,error:depErr}=await sb.from('usp_deposits').select('*').eq('status','pending').order('submitted_at');
+   if(depErr){depTarget.textContent=depErr.message;}else{depTarget.innerHTML='';(deposits||[]).forEach(d=>{const card=document.createElement('div');card.className='my-service-item';card.innerHTML='<b>'+fmt(d.amount)+' · '+d.network+'</b><p>TXID: '+d.txid+'</p><p>'+new Date(d.submitted_at).toLocaleString()+'</p>';const note=document.createElement('input');note.className='auth-input';note.placeholder='Admin note';const approve=document.createElement('button');approve.className='btn';approve.textContent='Approve';approve.onclick=async()=>{const {error}=await sb.rpc('usp_review_deposit',{p_deposit_id:d.id,p_approve:true,p_admin_note:note.value});if(error){alert(error.message);return;}card.remove();};const reject=document.createElement('button');reject.className='btn secondary';reject.textContent='Reject';reject.onclick=async()=>{const {error}=await sb.rpc('usp_review_deposit',{p_deposit_id:d.id,p_approve:false,p_admin_note:note.value});if(error){alert(error.message);return;}card.remove();};card.append(note,approve,reject);depTarget.append(card);});}
+   $('uspReleaseWalletHolds').onclick=async()=>{const {data,error}=await sb.rpc('usp_system_release_matured_wallet_holds');$('uspAdminWalletMessage').textContent=error?error.message:'Released '+data+' matured wallet entries.';};
+  }
  }
  sb.auth.onAuthStateChange((ev,session)=>{if(session?.user)setUser(session.user);});
  sb.auth.getSession().then(({data})=>{if(data.session)setUser(data.session.user);});
