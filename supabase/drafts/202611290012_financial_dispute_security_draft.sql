@@ -1,9 +1,9 @@
 -- USP Marketplace — Migration 012 REVIEW DRAFT
 -- File intentionally stored under supabase/drafts/, NOT supabase/migrations/.
--- DO NOT RUN until the frontend admin report-resolution button is wired to
--- usp_admin_resolve_seller_report() and this draft has been reviewed against
--- the live database. This migration does not schedule pg_cron and does not
--- perform blockchain verification or external transfers.
+-- DO NOT RUN until this draft and the matching frontend change have both
+-- been reviewed and tested against a Supabase test project. The matching
+-- frontend update routes admin decisions through usp_admin_resolve_seller_report().
+-- This migration does not schedule pg_cron or perform blockchain transfers.
 --
 -- Refund policy approved by product owner:
 -- FULL buyer refund = original order debit, including the 3% buyer fee.
@@ -103,22 +103,15 @@ revoke insert (
   reason, status, admin_note, created_at, reviewed_at, reviewed_by
 ) on table public.usp_seller_reports from authenticated;
 
-revoke update (
-  id, reporter_id, seller_id, order_id, conversation_id, service_id,
-  reason, status, admin_note, created_at, reviewed_at, reviewed_by
-) on table public.usp_seller_reports from authenticated;
+revoke insert, update on table public.usp_seller_reports from authenticated;
 
 grant insert (
   reporter_id, seller_id, order_id, conversation_id, service_id, reason
 ) on table public.usp_seller_reports to authenticated;
 
-grant update (
-  status, admin_note, reviewed_at, reviewed_by
-) on table public.usp_seller_reports to authenticated;
-
--- Keep the existing SELECT grant and RLS policies. The existing RLS INSERT
--- policy still verifies reporter_id, order buyer, and seller matching.
--- The existing RLS UPDATE policy still restricts updates to admins.
+-- No direct report UPDATE is granted. Admin review must use the protected
+-- SECURITY DEFINER resolver RPC, which performs the status and money changes
+-- together in one transaction. Keep the existing SELECT and INSERT RLS policies.
 
 -- ---------------------------------------------------------------------------
 -- 2. Add explicit order dispute state and a release-after timestamp.
@@ -507,17 +500,40 @@ begin
     );
   end if;
 
+  if v_order.payout_status = 'refunded' then
+    raise exception 'A refunded order cannot return to seller payout.';
+  end if;
+
+  if v_order.status = 'cancelled' then
+    raise exception 'A cancelled order cannot be released to the seller.';
+  end if;
+
+  v_new_report_status := case
+    when p_decision = 'dismiss' then 'dismissed'
+    else 'resolved'
+  end;
+
+  update public.usp_seller_reports
+  set status = v_new_report_status,
+      admin_note = coalesce(p_admin_note, admin_note),
+      reviewed_at = now(),
+      reviewed_by = auth.uid()
+  where id = v_report.id;
+
+  -- If another report remains open, keep the order disputed. The final
+  -- report decision is the only one that can release the order from dispute.
   if exists (
     select 1 from public.usp_seller_reports r
     where r.order_id = v_order.id
-      and r.id <> v_report.id
       and r.status in ('open','reviewing')
   ) then
-    raise exception 'Another open report exists for this order; review it first.';
-  end if;
-
-  if v_order.payout_status = 'refunded' then
-    raise exception 'A refunded order cannot return to seller payout.';
+    return jsonb_build_object(
+      'report_id', p_report_id,
+      'order_id', v_order.id,
+      'decision', p_decision,
+      'status', v_new_report_status,
+      'order_still_disputed', true
+    );
   end if;
 
   select exists (
@@ -526,10 +542,6 @@ begin
       and l.entry_type = 'seller_payout'
       and l.status in ('held','available')
   ) into v_has_payout;
-
-  if v_order.status = 'cancelled' then
-    raise exception 'A cancelled order cannot be released to the seller.';
-  end if;
 
   update public.usp_wallet_ledger
   set status = 'held'
@@ -545,23 +557,12 @@ begin
       end
   where id = v_order.id;
 
-  v_new_report_status := case
-    when p_decision = 'dismiss' then 'dismissed'
-    else 'resolved'
-  end;
-
-  update public.usp_seller_reports
-  set status = v_new_report_status,
-      admin_note = coalesce(p_admin_note, admin_note),
-      reviewed_at = now(),
-      reviewed_by = auth.uid()
-  where id = v_report.id;
-
   return jsonb_build_object(
     'report_id', p_report_id,
     'order_id', v_order.id,
     'decision', p_decision,
     'status', v_new_report_status,
+    'order_still_disputed', false,
     'seller_payout_release_after', case
       when v_has_payout then (now() + interval '12 hours')
       else null
