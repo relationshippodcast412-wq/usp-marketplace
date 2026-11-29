@@ -13,7 +13,15 @@
 @media(max-width:800px){.navlinks{display:none}.hero{grid-template-columns:1fr;padding-top:50px;gap:28px}.hero-art{min-height:290px}.categories{grid-template-columns:repeat(2,1fr)}.services{grid-template-columns:repeat(2,1fr)}.how{grid-template-columns:1fr}.cta{align-items:flex-start;flex-direction:column}}
 @media(max-width:520px){.wrap{width:min(100% - 28px,1160px)}.nav{height:66px}.brand{font-size:18px}.navactions .btn{padding:10px 12px;font-size:13px}.hero{padding-top:38px}h1{letter-spacing:-1.8px}.lead{font-size:16px}.searchbox{flex-wrap:wrap}.searchbox input{flex-basis:100%}.searchbox .btn{width:100%}.categories{gap:9px}.category{padding:12px;gap:9px}.caticon{width:38px;height:38px}.services{grid-template-columns:1fr}.sectionhead{align-items:flex-start;flex-direction:column}.hero-art{min-height:260px}.orbit{transform:scale(.85)}}
 </style>
-</head>
+<style>
+/* USP Support widget */
+#uspSupportFab{position:fixed;right:22px;bottom:22px;z-index:50;border:0;border-radius:999px;padding:14px 20px;background:var(--blue);color:#fff;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.2);cursor:pointer}
+#uspSupportBox{position:fixed;right:22px;bottom:82px;z-index:51;width:min(390px,calc(100vw - 28px));max-height:78vh;overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow)}
+#uspSupportBox input,#uspSupportBox textarea,#uspSupportBox select{width:100%;margin:6px 0 12px;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--text);font:inherit}
+#uspSupportBox textarea{min-height:105px;resize:vertical}#uspSupportBox label{font-size:13px;font-weight:700}#uspSupportBox .support-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}#uspSupportBox .support-head button{border:0;background:transparent;color:var(--text);font-size:22px;cursor:pointer}
+#uspSupportAdmin{margin-top:22px}#uspSupportAdmin article{padding:15px;margin:12px 0;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+@media(max-width:520px){#uspSupportFab{right:14px;bottom:14px}#uspSupportBox{right:14px;bottom:76px}}
+</style></head>
 <body>
 <header class="topbar"><div class="wrap nav">
 <a class="brand" href="#"><span class="brandmark"><i></i><i></i><i></i><i></i></span> USP</a>
@@ -328,4 +336,74 @@ window.USP_SUPABASE_CONFIG = {
 })();
 </script>
 
+
+<button id="uspSupportFab" type="button">✉ USP Support</button>
+<section id="uspSupportBox" class="hidden" aria-label="Contact USP Support">
+ <div class="support-head"><strong>Contact USP Support</strong><button id="uspSupportClose" type="button" aria-label="Close">×</button></div>
+ <p class="muted" style="font-size:13px">Send a message to the USP admin team. You must be signed in.</p>
+ <form id="uspSupportForm">
+  <label for="uspSupportCategory">Issue category</label><select id="uspSupportCategory" required><option value="Account">Account</option><option value="Listing">Service listing</option><option value="Order">Order</option><option value="Wallet / Deposit">Wallet / Deposit</option><option value="Payment">Payment</option><option value="Other">Other</option></select>
+  <label for="uspSupportSubject">Subject</label><input id="uspSupportSubject" maxlength="120" required placeholder="Brief subject">
+  <label for="uspSupportMessage">Message</label><textarea id="uspSupportMessage" maxlength="4000" required placeholder="Describe how we can help"></textarea>
+  <button class="btn" id="uspSupportSend" type="submit" style="width:100%">Send to USP Support</button><p id="uspSupportStatus" class="muted" role="status" style="font-size:13px"></p>
+ </form>
+ <div style="border-top:1px solid var(--line);padding-top:12px"><strong style="font-size:14px">My support requests</strong><div id="uspMyTickets" class="muted" style="font-size:13px;margin-top:8px">Sign in to view your requests.</div></div>
+</section>
+<section class="wrap step hidden" id="uspSupportAdmin"><span class="stepnum">USP ADMIN</span><h3>Support Inbox</h3><p class="muted">Buyer aur seller ke support messages yahan milenge.</p><div id="uspSupportAdminList">Loading support requests…</div></section>
+
+<script>
+(()=>{
+ const cfg=window.USP_SUPABASE_CONFIG;
+ if(!cfg?.url||!cfg?.anonKey||!window.supabase)return;
+ const sb=window.supabase.createClient(cfg.url,cfg.anonKey);
+ const fab=document.getElementById('uspSupportFab'),box=document.getElementById('uspSupportBox');
+ const status=document.getElementById('uspSupportStatus'),form=document.getElementById('uspSupportForm');
+ let currentUser=null;
+ const safe=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ fab.addEventListener('click',()=>{box.classList.toggle('hidden');if(!box.classList.contains('hidden'))refreshSupport();});
+ document.getElementById('uspSupportClose').addEventListener('click',()=>box.classList.add('hidden'));
+ async function refreshSupport(){
+  const {data:{user}}=await sb.auth.getUser();currentUser=user;
+  const mine=document.getElementById('uspMyTickets');
+  if(!user){mine.textContent='Please log in first, then open Support again.';return;}
+  const {data,error}=await sb.from('usp_support_tickets').select('id,category,subject,message,status,admin_reply,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(10);
+  if(error){mine.textContent='Could not load requests: '+error.message;return;}
+  mine.innerHTML=data?.length?data.map(t=>'<article style="padding:10px 0;border-top:1px solid var(--line)"><b>'+safe(t.subject)+'</b><div>'+safe(t.category)+' · '+safe(t.status)+'</div><p>'+safe(t.message)+'</p>'+(t.admin_reply?'<p><b>USP reply:</b> '+safe(t.admin_reply)+'</p>':'')+'</article>').join(''):'No support requests yet.';
+ }
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();status.textContent='Sending…';
+  const {data:{user},error:authError}=await sb.auth.getUser();
+  if(authError||!user){status.textContent='Please log in before sending a support request.';return;}
+  const [{data:profile},{data:admin}]=await Promise.all([
+   sb.from('profiles').select('full_name,account_type').eq('id',user.id).maybeSingle(),
+   sb.from('usp_admins').select('user_id').eq('user_id',user.id).maybeSingle()
+  ]);
+  const role=profile?.account_type||user.user_metadata?.account_type;
+  if(!['buyer','seller'].includes(role)){status.textContent='Please select Buyer or Seller in your profile first.';return;}
+  const ticket={user_id:user.id,full_name:profile?.full_name||user.user_metadata?.full_name||user.email,email:user.email,account_type:role,category:document.getElementById('uspSupportCategory').value,subject:document.getElementById('uspSupportSubject').value.trim(),message:document.getElementById('uspSupportMessage').value.trim()};
+  const {error}=await sb.from('usp_support_tickets').insert(ticket);
+  if(error){status.textContent='Could not send: '+error.message+' (Admin may need to run the support SQL migration.)';return;}
+  form.reset();status.textContent='Your message was sent to USP Support.';await refreshSupport();
+ });
+ async function loadAdminInbox(user){
+  const {data:admin}=await sb.from('usp_admins').select('user_id').eq('user_id',user.id).maybeSingle();if(!admin)return;
+  const panel=document.getElementById('uspSupportAdmin');panel.classList.remove('hidden');const target=document.getElementById('uspSupportAdminList');
+  const {data,error}=await sb.from('usp_support_tickets').select('*').order('created_at',{ascending:false}).limit(100);
+  if(error){target.textContent='Inbox error: '+error.message;return;}
+  if(!data?.length){target.textContent='No support requests yet.';return;}
+  target.replaceChildren();data.forEach(t=>{
+   const card=document.createElement('article');const title=document.createElement('h4');title.textContent=t.subject;
+   const meta=document.createElement('p');meta.className='muted';meta.textContent=t.full_name+' · '+t.email+' · '+t.account_type+' · '+t.category+' · '+new Date(t.created_at).toLocaleString();
+   const msg=document.createElement('p');msg.textContent=t.message;
+   const reply=document.createElement('textarea');reply.className='auth-input';reply.placeholder='Admin reply (optional)';reply.value=t.admin_reply||'';reply.style.cssText='width:100%;min-height:75px;margin:8px 0';
+   const state=document.createElement('select');state.className='auth-input';state.style.marginRight='8px';['open','in_progress','closed'].forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v.replace('_',' ');state.appendChild(o)});state.value=t.status;
+   const save=document.createElement('button');save.className='btn';save.type='button';save.textContent='Save reply / status';const note=document.createElement('p');note.className='muted';
+   save.addEventListener('click',async()=>{save.disabled=true;const {error:upErr}=await sb.from('usp_support_tickets').update({admin_reply:reply.value.trim()||null,status:state.value,updated_at:new Date().toISOString()}).eq('id',t.id);note.textContent=upErr?'Save failed: '+upErr.message:'Saved.';save.disabled=false;});
+   card.append(title,meta,msg,reply,state,save,note);target.appendChild(card);
+  });
+ }
+ sb.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;if(currentUser)loadAdminInbox(currentUser);});
+ sb.auth.getSession().then(({data})=>{if(data.session)loadAdminInbox(data.session.user)});
+})();
+</script>
 </body></html>
