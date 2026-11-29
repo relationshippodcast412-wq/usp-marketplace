@@ -465,7 +465,7 @@ window.USP_SUPABASE_CONFIG = {
   onlinePeer=false;const label=el('uspChatPresence');label.textContent='Other participant: Offline';
   if(!conversation||!me)return;
   presenceChannel=sb.channel('usp-chat-presence-'+conversation.id,{config:{presence:{key:me.id}}});
-  presenceChannel.on('presence',{event:'sync'},()=>{const state=presenceChannel.presenceState();onlinePeer=Object.keys(state).some(k=>k!==me.id);label.textContent=onlinePeer?'Other participant: Online':'Other participant: Offline'});
+  presenceChannel.on('presence',{event:'sync'},async()=>{const state=presenceChannel.presenceState();onlinePeer=Object.keys(state).some(k=>k!==me.id);label.textContent=onlinePeer?'Other participant: Online':'Other participant: Offline';if(onlinePeer){await sb.from('usp_messages').update({delivered_at:new Date().toISOString()}).eq('conversation_id',conversation.id).eq('sender_id',me.id).is('delivered_at',null);await loadMessages()}});
   presenceChannel.subscribe(async status=>{if(status==='SUBSCRIBED'){await presenceChannel.track({user_id:me.id,online_at:new Date().toISOString()});label.textContent='Other participant: Offline'}});
  }
  async function loadMessages(){
@@ -473,8 +473,8 @@ window.USP_SUPABASE_CONFIG = {
   const {data:initial,error}=await sb.from('usp_messages').select('*').eq('conversation_id',conversation.id).order('created_at').limit(200);
   if(error){el('uspChatMessages').textContent=error.message;return}
   const incoming=(initial||[]).filter(m=>m.sender_id!==me.id);
-  if(incoming.length){const ids=incoming.map(m=>m.id);await sb.from('usp_messages').update({delivered_at:new Date().toISOString(),read_at:new Date().toISOString()}).in('id',ids).is('read_at',null)}
-  const {data,error:refreshError}=await sb.from('usp_messages').select('*').eq('conversation_id',conversation.id).order('created_at').limit(200);
+  if(incoming.length){const ids=incoming.map(m=>m.id);await sb.from('usp_messages').update({read_at:new Date().toISOString()}).in('id',ids).is('read_at',null)}
+  const {data:refresh,error:refreshError}=await sb.from('usp_messages').select('*').eq('conversation_id',conversation.id).order('created_at').limit(200);
   if(refreshError){el('uspChatMessages').textContent=refreshError.message;return}
   const target=el('uspChatMessages');target.innerHTML='';
   if(!refresh||!refresh.length){target.textContent='Start by sending a message or image.';return}
