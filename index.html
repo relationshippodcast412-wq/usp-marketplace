@@ -244,7 +244,7 @@ window.USP_SUPABASE_CONFIG = {
     const publish=document.getElementById('servicePublish');publish.disabled=true;publish.textContent='Publishing…';serviceMsg.textContent='';
     const deliveryValue=Number(document.getElementById('serviceDelivery').value);const deliveryUnit=document.getElementById('serviceDeliveryUnit').value;const deliveryMinutes=deliveryValue*(deliveryUnit==='hours'?60:1440);const files=[...document.getElementById('serviceImages').files];
     if(!files.length||files.length>3){serviceMsg.textContent='Upload at least 1 and maximum 3 images.';return;}
-    if(files.some(f=>!/^image\\/(jpeg|png|webp)$/.test(f.type)||f.size>5242880)){serviceMsg.textContent='Images must be JPG, PNG or WEBP, maximum 5 MB each.';return;}
+    if(files.some(f=>!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size>5242880)){serviceMsg.textContent='Images must be JPG, PNG or WEBP, maximum 5 MB each.';return;}
     try{
      const imagePaths=[];
      for(const file of files){const path=user.id+'/'+crypto.randomUUID()+'.'+file.name.split('.').pop().toLowerCase();const {error:uploadError}=await client.storage.from('usp-listing-images').upload(path,file,{contentType:file.type});if(uploadError)throw uploadError;imagePaths.push(path);}
