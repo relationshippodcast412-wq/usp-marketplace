@@ -621,7 +621,7 @@ window.USP_SUPABASE_CONFIG = {
   if(profile?.account_type==='seller'){
    const section=document.createElement('section');section.className='wrap step';section.style.marginTop='20px';
    section.innerHTML='<span class="stepnum">SELLER TOOLS</span><h3>Buyer Chat Inbox</h3><div id="uspSellerChatInbox">Loading…</div>';
-   const dash=el('accountDashboard');dash?.append(section);
+   const inboxPage=el('uspMessagesPage');inboxPage?.append(section);
    const {data:rows,error}=await sb.from('usp_conversations').select('id,subject,updated_at,buyer_id').eq('seller_id',user.id).eq('kind','buyer_seller').order('updated_at',{ascending:false}).limit(50);
    const target=el('uspSellerChatInbox');if(error){target.textContent=error.message;return}
    target.innerHTML=rows?.length?'':'No buyer chats yet.';
@@ -631,7 +631,7 @@ window.USP_SUPABASE_CONFIG = {
   if(admin){
    const panel=document.createElement('section');panel.className='wrap step';panel.style.marginTop='20px';
    panel.innerHTML='<span class="stepnum">USP ADMIN</span><h3>Support Chat Inbox</h3><div id="uspAdminChatInbox">Loading…</div>';
-   el('accountDashboard')?.append(panel);
+   el('uspAdminReports')?.append(panel);
    const {data:rows,error}=await sb.from('usp_conversations').select('id,subject,updated_at,buyer_id').eq('kind','support').order('updated_at',{ascending:false}).limit(100);
    const target=el('uspAdminChatInbox');if(error){target.textContent=error.message;return}
    target.innerHTML=rows?.length?'':'No support chats yet.';
