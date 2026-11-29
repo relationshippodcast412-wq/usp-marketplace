@@ -82,6 +82,7 @@
   <div id="adminApprovalList"><p class="muted">Loading approval queue…</p></div>
  </div>
 </section>
+<section class="wrap section hidden" id="uspReceivedOrdersPage"><div class="sectionhead"><div><h2>Received Orders</h2><p>Orders placed by buyers for your services.</p></div></div><div id="uspReceivedOrdersList" class="my-service-list">Loading orders…</div></section>
 <section class="wrap section hidden" id="uspWalletPage">
  <div class="sectionhead"><div><h2>My Wallet</h2><p>Your available balance, held funds and full transaction history.</p></div></div>
  <div class="dashboard-grid">
@@ -647,14 +648,26 @@ window.USP_SUPABASE_CONFIG = {
   $('uspHamburger').addEventListener('click',()=>m.classList.toggle('hidden'));
   m.addEventListener('click',async e=>{const b=e.target.closest('[data-page]');if(!b)return;m.classList.add('hidden');const page=b.dataset.page;
    if(page==='logout'){await sb.auth.signOut();location.reload();return;}
-   if(page==='wallet'){ $('accountDashboard').classList.add('hidden');$('uspWalletPage').classList.remove('hidden');await loadWallet();$('uspWalletPage').scrollIntoView({behavior:'smooth'});return;}
-   $('uspWalletPage').classList.add('hidden');$('accountDashboard').classList.remove('hidden');
+   if(page==='wallet'){ $('accountDashboard').classList.add('hidden');$('uspReceivedOrdersPage').classList.add('hidden');$('uspWalletPage').classList.remove('hidden');await loadWallet();$('uspWalletPage').scrollIntoView({behavior:'smooth'});return;}
+   if(page==='orders'){ $('accountDashboard').classList.add('hidden');$('uspWalletPage').classList.add('hidden');$('uspReceivedOrdersPage').classList.remove('hidden');await loadReceivedOrders();$('uspReceivedOrdersPage').scrollIntoView({behavior:'smooth'});return;}
+   $('uspWalletPage').classList.add('hidden');$('uspReceivedOrdersPage').classList.add('hidden');$('accountDashboard').classList.remove('hidden');
    if(page==='listing'){ $('serviceForm').scrollIntoView({behavior:'smooth'});return;}
    if(page==='profile'){ $('profileForm').scrollIntoView({behavior:'smooth'});return;}
    if(page==='messages'){const inbox=document.getElementById('uspSellerChatInbox')||document.getElementById('uspChatModal');(inbox||$('accountDashboard')).scrollIntoView({behavior:'smooth'});return;}
-   if(page==='orders'){alert('Received Orders page ka backend workflow abhi configure hona baqi hai.');}
-  });
+   });
   $('uspProfileButton').addEventListener('click',()=>{m.classList.add('hidden');$('uspWalletPage').classList.add('hidden');$('accountDashboard').classList.remove('hidden');$('profileForm').scrollIntoView({behavior:'smooth'});});
+ }
+ async function loadReceivedOrders(){
+  const {data:{user}}=await sb.auth.getUser();if(!user)return;
+  const target=$('uspReceivedOrdersList');target.textContent='Loading orders…';
+  const {data,error}=await sb.from('orders').select('id,order_number,amount,final_price,status,delivery_deadline,delivered_at,created_at,quantity,warranty_days,services(title)').eq('seller_id',user.id).order('created_at',{ascending:false}).limit(200);
+  if(error){target.textContent='Could not load received orders: '+error.message;return;}
+  if(!data?.length){target.textContent='No received orders yet.';return;}
+  target.innerHTML='';
+  data.forEach(o=>{const card=document.createElement('div');card.className='my-service-item';const title=o.services?.title||'USP Service';card.innerHTML='<strong>'+title+'</strong><small>'+o.order_number+' · '+fmt(o.final_price||o.amount)+' · Quantity '+(o.quantity||1)+'</small><p>Status: '+o.status+' · Delivery deadline: '+(o.delivery_deadline?new Date(o.delivery_deadline).toLocaleString():'Not set')+' · Warranty '+(o.warranty_days||0)+' days</p>';
+   if(o.status==='in_progress'&&!o.delivered_at){const b=document.createElement('button');b.className='btn';b.textContent='Mark Delivered';b.onclick=async()=>{b.disabled=true;const {error}=await sb.rpc('usp_mark_order_delivered',{p_order_id:o.id});if(error){alert(error.message);b.disabled=false;return;}await loadReceivedOrders();};card.append(b);}
+   target.append(card);
+  });
  }
  async function loadWallet(){
   const {data:{user}}=await sb.auth.getUser();if(!user)return;
