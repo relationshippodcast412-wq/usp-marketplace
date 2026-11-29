@@ -41,7 +41,18 @@ end; $$;
 
 revoke all on function public.usp_system_release_matured_wallet_holds() from public, anon, authenticated;
 
-do $$
+create or replace function public.usp_admin_release_matured_wallet_holds()
+returns integer language plpgsql security definer set search_path = '' as $
+begin
+ if not exists(select 1 from public.usp_admins a where a.user_id=auth.uid()) then
+  raise exception 'Admin access required.';
+ end if;
+ return public.usp_system_release_matured_wallet_holds();
+end; $;
+revoke all on function public.usp_admin_release_matured_wallet_holds() from public, anon;
+grant execute on function public.usp_admin_release_matured_wallet_holds() to authenticated;
+
+do $
 begin
  if exists(select 1 from pg_extension where extname='pg_cron') then
    if not exists(select 1 from cron.job where jobname='usp-release-wallet-holds-every-5-min') then
