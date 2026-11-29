@@ -441,9 +441,11 @@ window.USP_SUPABASE_CONFIG = {
   el('uspChatModal').classList.remove('hidden');el('uspChatModal').style.display='flex';
   el('uspChatMessages').textContent='Loading messages…';
   let q=sb.from('usp_conversations').select('*').eq('kind',kind);
-  if(kind==='support')q=q.eq('buyer_id',user.id).is('seller_id',null);
+  if(window.uspExistingConversationId)q=q.eq('id',window.uspExistingConversationId);
+  else if(kind==='support')q=q.eq('buyer_id',user.id).is('seller_id',null);
   else q=q.eq('buyer_id',user.id).eq('seller_id',sellerId).eq('service_id',serviceId);
   const {data:rows,error}=await q.order('created_at',{ascending:false}).limit(1);
+  window.uspExistingConversationId=null;
   if(error){el('uspChatMessages').textContent=error.message;return}
   if(rows&&rows.length)conversation=rows[0];
   else{
@@ -503,6 +505,31 @@ window.USP_SUPABASE_CONFIG = {
   });
   observer.observe(grid,{childList:true,subtree:true});
  }
+ // Seller inbox and admin support-chat inbox: visible only to the signed-in authorized account.
+ async function addConversationInboxes(){
+  const {data:{user}}=await sb.auth.getUser();if(!user)return;
+  const {data:profile}=await sb.from('profiles').select('account_type').eq('id',user.id).maybeSingle();
+  if(profile?.account_type==='seller'){
+   const section=document.createElement('section');section.className='wrap step';section.style.marginTop='20px';
+   section.innerHTML='<span class="stepnum">SELLER TOOLS</span><h3>Buyer Chat Inbox</h3><div id="uspSellerChatInbox">Loading…</div>';
+   const dash=el('accountDashboard');dash?.append(section);
+   const {data:rows,error}=await sb.from('usp_conversations').select('id,subject,updated_at,buyer_id').eq('seller_id',user.id).eq('kind','buyer_seller').order('updated_at',{ascending:false}).limit(50);
+   const target=el('uspSellerChatInbox');if(error){target.textContent=error.message;return}
+   target.innerHTML=rows?.length?'':'No buyer chats yet.';
+   (rows||[]).forEach(row=>{const b=document.createElement('button');b.type='button';b.className='btn secondary';b.style.margin='5px';b.textContent='Open buyer chat · '+row.buyer_id.slice(0,8);b.addEventListener('click',()=>{window.uspExistingConversationId=row.id;openChat('buyer_seller',null,null)});target.append(b)});
+  }
+  const {data:admin}=await sb.from('usp_admins').select('user_id').eq('user_id',user.id).maybeSingle();
+  if(admin){
+   const panel=document.createElement('section');panel.className='wrap step';panel.style.marginTop='20px';
+   panel.innerHTML='<span class="stepnum">USP ADMIN</span><h3>Support Chat Inbox</h3><div id="uspAdminChatInbox">Loading…</div>';
+   el('accountDashboard')?.append(panel);
+   const {data:rows,error}=await sb.from('usp_conversations').select('id,subject,updated_at,buyer_id').eq('kind','support').order('updated_at',{ascending:false}).limit(100);
+   const target=el('uspAdminChatInbox');if(error){target.textContent=error.message;return}
+   target.innerHTML=rows?.length?'':'No support chats yet.';
+   (rows||[]).forEach(row=>{const b=document.createElement('button');b.type='button';b.className='btn secondary';b.style.margin='5px';b.textContent='Open support chat · '+row.buyer_id.slice(0,8);b.addEventListener('click',()=>{window.uspExistingConversationId=row.id;openChat('support',null,null)});target.append(b)});
+  }
+ }
+ sb.auth.getSession().then(({data})=>{if(data.session)addConversationInboxes()});
 })();
 </script>
 </body></html>
