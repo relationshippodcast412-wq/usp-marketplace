@@ -69,34 +69,34 @@ $$;
 -- Wallet ledger: immutable to client roles; authenticated SELECT remains.
 revoke insert, update, delete, truncate, trigger, references
   on table public.usp_wallet_ledger
-  from anon, authenticated, service_role;
+  from anon, authenticated;
 
 -- Deposits: buyers may submit and read their own rows under RLS; no direct
 -- client update/delete or truncate.
 revoke update, delete, truncate, trigger, references
   on table public.usp_deposits
-  from anon, authenticated, service_role;
+  from anon, authenticated;
 
 -- Withdrawals: read-only for authenticated users under RLS; RPCs handle writes.
 revoke insert, update, delete, truncate, trigger, references
   on table public.usp_withdrawals
-  from anon, authenticated, service_role;
+  from anon, authenticated;
 
 -- Orders: no client-side table destruction.
 revoke truncate, trigger, references
   on table public.orders
-  from anon, authenticated, service_role;
+  from anon, authenticated;
 
 -- Conversations/messages: remove unnecessary destructive/trigger privileges.
 revoke truncate, trigger, references
   on table public.usp_conversations, public.usp_messages
-  from anon, authenticated, service_role;
+  from anon, authenticated;
 
 -- Seller reports: preserve buyer report creation and admin review, but restrict
 -- insert/update to the exact columns used by the existing client.
 revoke insert, update, truncate, trigger, references
   on table public.usp_seller_reports
-  from anon, authenticated, service_role;
+  from anon, authenticated;
 
 revoke insert (
   id, reporter_id, seller_id, order_id, conversation_id, service_id,
@@ -180,7 +180,7 @@ create policy usp_platform_fee_admin_read
   ));
 
 revoke all on table public.usp_platform_fee_ledger
-  from public, anon, authenticated, service_role;
+  from public, anon, authenticated;
 grant select on table public.usp_platform_fee_ledger to authenticated;
 
 -- Backfill historical order fees. A seller/late fee is counted only after
@@ -342,6 +342,9 @@ begin
   if v_order.payout_status = 'refunded' then
     raise exception 'This order has already been refunded.';
   end if;
+  if v_order.status = 'cancelled' then
+    raise exception 'A cancelled order cannot be disputed.';
+  end if;
 
   update public.orders
   set payout_status = 'disputed',
@@ -352,7 +355,7 @@ begin
   set status = 'held'
   where order_id = new.order_id
     and entry_type = 'seller_payout'
-    and status = 'available';
+    and status in ('available','completed');
 
   return new;
 end;
@@ -457,6 +460,7 @@ begin
     update public.usp_wallet_ledger
     set status = 'reversed'
     where order_id = v_order.id
+      and user_id = v_order.seller_id
       and entry_type = 'seller_payout'
       and status in ('held','available','completed');
 
@@ -608,8 +612,9 @@ begin
   where l.order_id = o.id
     and l.entry_type = 'seller_payout'
     and l.status = 'held'
+    and o.status = 'completed'
+    and o.payout_status in ('pending','held')
     and coalesce(o.payout_release_after, l.created_at + interval '12 hours') <= now()
-    and o.payout_status not in ('disputed','refunded')
     and not exists (
       select 1 from public.usp_seller_reports r
       where r.order_id = o.id
@@ -618,6 +623,23 @@ begin
 
   get diagnostics v_count = row_count;
   v_total := v_total + v_count;
+
+  update public.orders o
+  set payout_status = 'paid',
+      payout_release_after = null
+  where o.payout_status in ('pending','held')
+    and o.status = 'completed'
+    and exists (
+      select 1 from public.usp_wallet_ledger l
+      where l.order_id = o.id
+        and l.entry_type = 'seller_payout'
+        and l.status = 'available'
+    )
+    and not exists (
+      select 1 from public.usp_seller_reports r
+      where r.order_id = o.id
+        and r.status in ('open','reviewing')
+    );
 
   return v_total;
 end;
@@ -648,8 +670,9 @@ begin
   where l.order_id = o.id
     and l.entry_type = 'seller_payout'
     and l.status = 'held'
+    and o.status = 'completed'
+    and o.payout_status in ('pending','held')
     and coalesce(o.payout_release_after, l.created_at + interval '12 hours') <= now()
-    and o.payout_status not in ('disputed','refunded')
     and not exists (
       select 1 from public.usp_seller_reports r
       where r.order_id = o.id
@@ -657,6 +680,24 @@ begin
     );
 
   get diagnostics v_count = row_count;
+
+  update public.orders o
+  set payout_status = 'paid',
+      payout_release_after = null
+  where o.payout_status in ('pending','held')
+    and o.status = 'completed'
+    and exists (
+      select 1 from public.usp_wallet_ledger l
+      where l.order_id = o.id
+        and l.entry_type = 'seller_payout'
+        and l.status = 'available'
+    )
+    and not exists (
+      select 1 from public.usp_seller_reports r
+      where r.order_id = o.id
+        and r.status in ('open','reviewing')
+    );
+
   return v_count;
 end;
 $$;
@@ -733,7 +774,7 @@ begin
       buyer_confirmed_at = now(),
       late_fee = v_late_fee,
       payout_status = 'pending',
-      payout_release_after = null
+      payout_release_after = now() + interval '12 hours'
   where id = p_order_id;
 
   insert into public.usp_wallet_ledger
