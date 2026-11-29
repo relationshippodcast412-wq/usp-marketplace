@@ -396,7 +396,7 @@ begin
     raise exception 'Admin access required.';
   end if;
 
-  if p_decision not in ('refund_buyer','release_seller','dismiss') then
+  if p_decision is null or p_decision not in ('refund_buyer','release_seller','dismiss') then
     raise exception 'Choose refund_buyer, release_seller, or dismiss.';
   end if;
 
