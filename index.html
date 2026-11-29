@@ -272,12 +272,12 @@ window.USP_SUPABASE_CONFIG = {
  }
  async function loadPublicServices(){
    const grid=document.getElementById('serviceGrid');
-   const {data,error}=await client.from('services').select('id,title,description,category,price,delivery_days,delivery_time_minutes,status').order('created_at',{ascending:false}).limit(60);
+   const {data,error}=await client.from('services').select('id,title,description,category,price,delivery_days,delivery_time_minutes,status,seller_id').order('created_at',{ascending:false}).limit(60);
    if(error){console.warn('Could not load public services:',error.message);return;}
    grid.querySelectorAll('[data-live-service="true"]').forEach(el=>el.remove());
    const iconMap={'Video Editing':'🎬','CapCut Editing':'✂️','AI Video Creation':'🤖','TikTok Services':'♪','YouTube Services':'▶️','Facebook Services':'f','Social Media':'📱','Social Media Management':'📊','Monetization Support':'💰','Graphic Design':'🎨','Web Development':'💻','Digital Marketing':'📈','Writing':'✍️'};
    data.forEach(item=>{
-    const article=document.createElement('article');article.className='service';article.dataset.category=item.category||'Other';article.dataset.liveService='true';
+    const article=document.createElement('article');article.className='service';article.dataset.category=item.category||'Other';article.dataset.liveService='true';article.dataset.serviceId=item.id;article.dataset.sellerId=item.seller_id||'';
     const visual=document.createElement('div');visual.className='servicevisual';visual.textContent=iconMap[item.category]||'✨';
     const body=document.createElement('div');body.className='servicebody';
     const seller=document.createElement('div');seller.className='seller';seller.textContent='USP Seller · '+(item.category||'Other');
@@ -404,6 +404,105 @@ window.USP_SUPABASE_CONFIG = {
  }
  sb.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;if(currentUser)loadAdminInbox(currentUser);});
  sb.auth.getSession().then(({data})=>{if(data.session)loadAdminInbox(data.session.user)});
+})();
+</script>
+
+<style>
+#uspChatModal{position:fixed;inset:0;z-index:80;background:#0009;padding:14px;align-items:center;justify-content:center}
+#uspChatPanel{width:min(520px,100%);max-height:90vh;overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:18px}
+#uspChatMessages{height:230px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0;background:var(--surface2)}
+.usp-chat-msg{padding:8px 10px;border-radius:12px;background:var(--surface);margin:7px 0;max-width:90%;overflow-wrap:anywhere}
+.usp-chat-msg.mine{margin-left:auto;background:color-mix(in srgb,var(--blue) 15%,var(--surface))}
+.usp-chat-image{display:block;max-width:190px;max-height:160px;border-radius:9px;margin-top:5px}
+</style>
+<section id="uspChatModal" class="hidden" style="display:none">
+ <div id="uspChatPanel">
+  <div class="support-head"><strong id="uspChatTitle">USP Chat</strong><button id="uspChatClose" type="button">×</button></div>
+  <div id="uspChatMessages">Loading…</div>
+  <form id="uspChatSendForm">
+   <textarea id="uspChatText" maxlength="3000" placeholder="Write a message…" style="width:100%;min-height:70px;padding:10px"></textarea>
+   <label>Image (JPG, PNG, WEBP, GIF; max 5 MB) <input id="uspChatFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+   <button class="btn" id="uspChatSend" type="submit">Send</button><p id="uspChatStatus" class="muted"></p>
+  </form>
+ </div>
+</section>
+<script>
+(()=>{
+ const cfg=window.USP_SUPABASE_CONFIG;
+ if(!cfg||!window.supabase)return;
+ const sb=window.supabase.createClient(cfg.url,cfg.anonKey);
+ const el=id=>document.getElementById(id);
+ let conversation=null,me=null;
+ const safe=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ async function openChat(kind,serviceId,sellerId){
+  const {data:{user}}=await sb.auth.getUser();
+  if(!user){alert('Please log in to use chat.');return}
+  me=user;el('uspChatTitle').textContent=kind==='support'?'USP Support Chat':'Buyer–Seller Chat';
+  el('uspChatModal').classList.remove('hidden');el('uspChatModal').style.display='flex';
+  el('uspChatMessages').textContent='Loading messages…';
+  let q=sb.from('usp_conversations').select('*').eq('kind',kind);
+  if(kind==='support')q=q.eq('buyer_id',user.id).is('seller_id',null);
+  else q=q.eq('buyer_id',user.id).eq('seller_id',sellerId).eq('service_id',serviceId);
+  const {data:rows,error}=await q.order('created_at',{ascending:false}).limit(1);
+  if(error){el('uspChatMessages').textContent=error.message;return}
+  if(rows&&rows.length)conversation=rows[0];
+  else{
+   const {data,error:insertError}=await sb.from('usp_conversations').insert({kind,buyer_id:user.id,seller_id:kind==='support'?null:sellerId,service_id:kind==='support'?null:serviceId,subject:kind==='support'?'USP Support':'Service discussion'}).select('*').single();
+   if(insertError){el('uspChatMessages').textContent='Chat setup error: '+insertError.message+' — run the chat SQL migration first.';return}
+   conversation=data;
+  }
+  await loadMessages();
+ }
+ async function loadMessages(){
+  if(!conversation)return;
+  const {data,error}=await sb.from('usp_messages').select('*').eq('conversation_id',conversation.id).order('created_at').limit(200);
+  if(error){el('uspChatMessages').textContent=error.message;return}
+  const target=el('uspChatMessages');target.innerHTML='';
+  if(!data||!data.length){target.textContent='Start by sending a message or image.';return}
+  for(const m of data){
+   const item=document.createElement('div');item.className='usp-chat-msg'+(m.sender_id===me.id?' mine':'');
+   const who=document.createElement('small');who.textContent=m.sender_id===me.id?'You':'Other participant / USP Admin';item.append(who);
+   if(m.body){const p=document.createElement('p');p.textContent=m.body;item.append(p)}
+   if(m.attachment_path){const {data:link}=await sb.storage.from('usp-chat-files').createSignedUrl(m.attachment_path,900);if(link&&link.signedUrl){const img=document.createElement('img');img.src=link.signedUrl;img.className='usp-chat-image';img.alt=m.attachment_name||'Chat image';item.append(img)}}
+   target.append(item);
+  }
+  target.scrollTop=target.scrollHeight;
+ }
+ el('uspChatClose').addEventListener('click',()=>{el('uspChatModal').style.display='none';el('uspChatModal').classList.add('hidden');conversation=null});
+ el('uspChatSendForm').addEventListener('submit',async e=>{
+  e.preventDefault();if(!conversation||!me)return;
+  const body=el('uspChatText').value.trim(),file=el('uspChatFile').files[0];
+  if(!body&&!file){el('uspChatStatus').textContent='Write a message or select an image.';return}
+  if(file&&(!/^image\/(jpeg|png|webp|gif)$/.test(file.type)||file.size>5242880)){el('uspChatStatus').textContent='Only supported images up to 5 MB are allowed.';return}
+  const send=el('uspChatSend');send.disabled=true;el('uspChatStatus').textContent='Sending…';
+  try{
+   let path=null;
+   if(file){const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');path=conversation.id+'/'+me.id+'/'+crypto.randomUUID()+'.'+ext;const {error}=await sb.storage.from('usp-chat-files').upload(path,file,{contentType:file.type});if(error)throw error}
+   const {error}=await sb.from('usp_messages').insert({conversation_id:conversation.id,sender_id:me.id,body:body||null,attachment_path:path,attachment_name:file?file.name:null,attachment_mime:file?file.type:null});
+   if(error)throw error;el('uspChatText').value='';el('uspChatFile').value='';el('uspChatStatus').textContent='';await loadMessages();
+  }catch(err){el('uspChatStatus').textContent='Send failed: '+err.message}
+  finally{send.disabled=false}
+ });
+ document.addEventListener('click',e=>{
+  const button=e.target.closest('[data-usp-chat]');if(!button)return;
+  openChat(button.dataset.uspChat,button.dataset.serviceId,button.dataset.sellerId);
+ });
+ const supportForm=el('uspSupportForm');
+ if(supportForm){const b=document.createElement('button');b.type='button';b.className='btn secondary';b.textContent='Open Support Chat';b.style.margin='8px 0';b.addEventListener('click',()=>openChat('support'));supportForm.after(b)}
+ const grid=el('serviceGrid');
+ if(grid){
+  const observer=new MutationObserver(async()=>{
+   const {data:{user}}=await sb.auth.getUser();
+   grid.querySelectorAll('[data-live-service="true"]').forEach(card=>{
+    if(card.querySelector('[data-usp-chat]'))return;
+    const seller=card.dataset.sellerId,service=card.dataset.serviceId;
+    if(!seller||!service||seller===user?.id)return;
+    const b=document.createElement('button');b.type='button';b.className='btn secondary';b.textContent='Chat with seller';b.style.marginTop='10px';
+    b.dataset.uspChat='buyer_seller';b.dataset.sellerId=seller;b.dataset.serviceId=service;card.querySelector('.servicebody')?.append(b);
+   });
+  });
+  observer.observe(grid,{childList:true,subtree:true});
+ }
 })();
 </script>
 </body></html>
