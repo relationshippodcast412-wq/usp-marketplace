@@ -325,7 +325,7 @@ window.USP_SUPABASE_CONFIG = {
    grid.querySelectorAll('[data-live-service="true"]').forEach(el=>el.remove());
    const iconMap={'Video Editing':'🎬','CapCut Editing':'✂️','AI Video Creation':'🤖','TikTok Services':'♪','YouTube Services':'▶️','Facebook Services':'f','Social Media':'📱','Social Media Management':'📊','Monetization Support':'💰','Graphic Design':'🎨','Web Development':'💻','Digital Marketing':'📈','Writing':'✍️'};
    data.forEach(item=>{
-    const article=document.createElement('article');article.className='service';article.dataset.category=item.category||'Other';article.dataset.liveService='true';article.dataset.serviceId=item.id;article.dataset.sellerId=item.seller_id||'';
+    const article=document.createElement('article');article.className='service';article.dataset.category=item.category||'Other';article.dataset.liveService='true';article.dataset.serviceId=item.id;article.dataset.sellerId=item.seller_id||'';article.dataset.imagePaths=JSON.stringify(item.image_paths||[]);
     const visual=document.createElement('div');visual.className='servicevisual';if(item.image_paths?.length){const {data:img}=client.storage.from('usp-listing-images').getPublicUrl(item.image_paths[0]);const image=document.createElement('img');image.src=img.publicUrl;image.alt=item.title;image.style.cssText='width:100%;height:135px;object-fit:cover';visual.style.padding='0';visual.append(image);}else{visual.textContent=iconMap[item.category]||'✨';}
     const body=document.createElement('div');body.className='servicebody';
     const seller=document.createElement('div');seller.className='seller';seller.textContent='USP Seller · '+(item.category||'Other');
@@ -483,13 +483,17 @@ window.USP_SUPABASE_CONFIG = {
  const el=id=>document.getElementById(id);
  let conversation=null,me=null,presenceChannel=null,onlinePeer=false;
  const safe=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
- function openServiceDetail(card,sellerId,serviceId){
+ async function openServiceDetail(card,sellerId,serviceId){
   const detail=el('uspServiceDetail');detail.classList.remove('hidden');detail.style.display='flex';
   el('uspDetailTitle').textContent=card.querySelector('h3')?.textContent||'Service';
   el('uspDetailDescription').textContent=card.querySelector('.servicebody p')?.textContent||'';
   el('uspDetailPrice').textContent=card.querySelector('.price')?.textContent||'';
-  const source=card.querySelector('.servicevisual img');el('uspDetailImage').replaceChildren();
-  if(source){const img=document.createElement('img');img.src=source.src;img.alt=el('uspDetailTitle').textContent;el('uspDetailImage').append(img);}
+  const {data:seller}=await sb.from('profiles').select('full_name,username').eq('id',sellerId).maybeSingle();
+  const sellerLine=document.createElement('p');sellerLine.className='muted';sellerLine.textContent='Seller: '+(seller?.full_name||seller?.username||'USP Seller');
+  el('uspDetailDescription').after(sellerLine);
+  const gallery=el('uspDetailImage');gallery.replaceChildren();
+  const paths=JSON.parse(card.dataset.imagePaths||'[]');
+  for(const path of paths){const {data:img}=sb.storage.from('usp-listing-images').getPublicUrl(path);const image=document.createElement('img');image.src=img.publicUrl;image.alt=el('uspDetailTitle').textContent;image.style.marginBottom='8px';gallery.append(image);}
   el('uspDetailAsk').onclick=()=>{detail.style.display='none';detail.classList.add('hidden');openChat('buyer_seller',serviceId,sellerId);};
  }
  el('uspDetailClose').addEventListener('click',()=>{el('uspServiceDetail').style.display='none';el('uspServiceDetail').classList.add('hidden')});
