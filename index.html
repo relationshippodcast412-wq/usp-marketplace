@@ -21,6 +21,10 @@
 #uspSupportBox textarea{min-height:105px;resize:vertical}#uspSupportBox label{font-size:13px;font-weight:700}#uspSupportBox .support-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}#uspSupportBox .support-head button{border:0;background:transparent;color:var(--text);font-size:22px;cursor:pointer}
 #uspSupportAdmin{margin-top:22px}#uspSupportAdmin article{padding:15px;margin:12px 0;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
 @media(max-width:520px){#uspSupportFab{right:14px;bottom:14px}#uspSupportBox{right:14px;bottom:76px}}
+</style><style>
+.usp-tick{display:inline-block;margin-left:6px;font-size:13px;letter-spacing:-4px;color:var(--muted);font-weight:800}
+.usp-tick.seen{color:#1687ff}
+#uspChatPresence{font-size:12px;color:var(--muted);padding:4px 2px}
 </style></head>
 <body>
 <header class="topbar"><div class="wrap nav">
@@ -418,7 +422,7 @@ window.USP_SUPABASE_CONFIG = {
 <section id="uspChatModal" class="hidden" style="display:none">
  <div id="uspChatPanel">
   <div class="support-head"><strong id="uspChatTitle">USP Chat</strong><button id="uspChatClose" type="button">×</button></div>
-  <div id="uspChatMessages">Loading…</div>
+  <div id="uspChatPresence">Offline</div><div id="uspChatMessages">Loading…</div>
   <form id="uspChatSendForm">
    <textarea id="uspChatText" maxlength="3000" placeholder="Write a message…" style="width:100%;min-height:70px;padding:10px"></textarea>
    <label>Image (JPG, PNG, WEBP, GIF; max 5 MB) <input id="uspChatFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
@@ -432,7 +436,7 @@ window.USP_SUPABASE_CONFIG = {
  if(!cfg||!window.supabase)return;
  const sb=window.supabase.createClient(cfg.url,cfg.anonKey);
  const el=id=>document.getElementById(id);
- let conversation=null,me=null;
+ let conversation=null,me=null,presenceChannel=null,onlinePeer=false;
  const safe=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  async function openChat(kind,serviceId,sellerId){
   const {data:{user}}=await sb.auth.getUser();
@@ -453,24 +457,38 @@ window.USP_SUPABASE_CONFIG = {
    if(insertError){el('uspChatMessages').textContent='Chat setup error: '+insertError.message+' — run the chat SQL migration first.';return}
    conversation=data;
   }
+  startPresence();
   await loadMessages();
+ }
+ async function startPresence(){
+  if(presenceChannel){await sb.removeChannel(presenceChannel);presenceChannel=null}
+  onlinePeer=false;const label=el('uspChatPresence');label.textContent='Other participant: Offline';
+  if(!conversation||!me)return;
+  presenceChannel=sb.channel('usp-chat-presence-'+conversation.id,{config:{presence:{key:me.id}}});
+  presenceChannel.on('presence',{event:'sync'},()=>{const state=presenceChannel.presenceState();onlinePeer=Object.keys(state).some(k=>k!==me.id);label.textContent=onlinePeer?'Other participant: Online':'Other participant: Offline'});
+  presenceChannel.subscribe(async status=>{if(status==='SUBSCRIBED'){await presenceChannel.track({user_id:me.id,online_at:new Date().toISOString()});label.textContent='Other participant: Offline'}});
  }
  async function loadMessages(){
   if(!conversation)return;
-  const {data,error}=await sb.from('usp_messages').select('*').eq('conversation_id',conversation.id).order('created_at').limit(200);
+  const {data:initial,error}=await sb.from('usp_messages').select('*').eq('conversation_id',conversation.id).order('created_at').limit(200);
   if(error){el('uspChatMessages').textContent=error.message;return}
+  const incoming=(initial||[]).filter(m=>m.sender_id!==me.id);
+  if(incoming.length){const ids=incoming.map(m=>m.id);await sb.from('usp_messages').update({delivered_at:new Date().toISOString(),read_at:new Date().toISOString()}).in('id',ids).is('read_at',null)}
+  const {data,error:refreshError}=await sb.from('usp_messages').select('*').eq('conversation_id',conversation.id).order('created_at').limit(200);
+  if(refreshError){el('uspChatMessages').textContent=refreshError.message;return}
   const target=el('uspChatMessages');target.innerHTML='';
-  if(!data||!data.length){target.textContent='Start by sending a message or image.';return}
-  for(const m of data){
+  if(!refresh||!refresh.length){target.textContent='Start by sending a message or image.';return}
+  for(const m of refresh){
    const item=document.createElement('div');item.className='usp-chat-msg'+(m.sender_id===me.id?' mine':'');
    const who=document.createElement('small');who.textContent=m.sender_id===me.id?'You':'Other participant / USP Admin';item.append(who);
    if(m.body){const p=document.createElement('p');p.textContent=m.body;item.append(p)}
    if(m.attachment_path){const {data:link}=await sb.storage.from('usp-chat-files').createSignedUrl(m.attachment_path,900);if(link&&link.signedUrl){const img=document.createElement('img');img.src=link.signedUrl;img.className='usp-chat-image';img.alt=m.attachment_name||'Chat image';item.append(img)}}
+   if(m.sender_id===me.id){const tick=document.createElement('span');tick.className='usp-tick'+(m.read_at?' seen':'');tick.textContent=m.read_at?'✓✓':m.delivered_at?'✓✓':'✓';tick.title=m.read_at?'Seen':m.delivered_at?'Delivered':'Sent';item.append(tick)}
    target.append(item);
   }
   target.scrollTop=target.scrollHeight;
  }
- el('uspChatClose').addEventListener('click',()=>{el('uspChatModal').style.display='none';el('uspChatModal').classList.add('hidden');conversation=null});
+ el('uspChatClose').addEventListener('click',()=>{if(presenceChannel){sb.removeChannel(presenceChannel);presenceChannel=null}el('uspChatModal').style.display='none';el('uspChatModal').classList.add('hidden');conversation=null;onlinePeer=false});
  el('uspChatSendForm').addEventListener('submit',async e=>{
   e.preventDefault();if(!conversation||!me)return;
   const body=el('uspChatText').value.trim(),file=el('uspChatFile').files[0];
@@ -480,7 +498,7 @@ window.USP_SUPABASE_CONFIG = {
   try{
    let path=null;
    if(file){const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');path=conversation.id+'/'+me.id+'/'+crypto.randomUUID()+'.'+ext;const {error}=await sb.storage.from('usp-chat-files').upload(path,file,{contentType:file.type});if(error)throw error}
-   const {error}=await sb.from('usp_messages').insert({conversation_id:conversation.id,sender_id:me.id,body:body||null,attachment_path:path,attachment_name:file?file.name:null,attachment_mime:file?file.type:null});
+   const {error}=await sb.from('usp_messages').insert({conversation_id:conversation.id,sender_id:me.id,body:body||null,attachment_path:path,attachment_name:file?file.name:null,attachment_mime:file?file.type:null,delivered_at:null,read_at:null});
    if(error)throw error;el('uspChatText').value='';el('uspChatFile').value='';el('uspChatStatus').textContent='';await loadMessages();
   }catch(err){el('uspChatStatus').textContent='Send failed: '+err.message}
   finally{send.disabled=false}
