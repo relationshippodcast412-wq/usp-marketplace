@@ -453,17 +453,18 @@ window.USP_SUPABASE_CONFIG = {
 </script>
 
 <style>
-#uspChatModal{position:fixed;inset:0;z-index:80;background:#0009;padding:14px;align-items:center;justify-content:center}
+#uspChatOfferArea{padding:8px 0}#uspChatOfferArea .offer-card{border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;background:var(--surface)}#uspChatOfferArea input,#uspChatOfferArea select{margin:4px 0;width:100%;padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--surface2);color:var(--text)}#uspServiceDetail img{width:100%;max-height:280px;object-fit:contain;border-radius:12px}#uspChatModal{position:fixed;inset:0;z-index:80;background:#0009;padding:14px;align-items:center;justify-content:center}
 #uspChatPanel{width:min(520px,100%);max-height:90vh;overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:18px}
 #uspChatMessages{height:230px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0;background:var(--surface2)}
 .usp-chat-msg{padding:8px 10px;border-radius:12px;background:var(--surface);margin:7px 0;max-width:90%;overflow-wrap:anywhere}
 .usp-chat-msg.mine{margin-left:auto;background:color-mix(in srgb,var(--blue) 15%,var(--surface))}
 .usp-chat-image{display:block;max-width:190px;max-height:160px;border-radius:9px;margin-top:5px}
 </style>
+<section id="uspServiceDetail" class="hidden" style="display:none;position:fixed;inset:0;z-index:75;background:#0009;padding:14px;align-items:center;justify-content:center"><div class="step" style="width:min(650px,100%);max-height:90vh;overflow:auto"><button id="uspDetailClose" class="btn secondary" type="button">Close</button><div id="uspDetailImage" style="margin-top:12px"></div><h2 id="uspDetailTitle"></h2><p id="uspDetailDescription"></p><p id="uspDetailPrice" class="price"></p><button id="uspDetailAsk" class="btn" type="button">ASK OFFER</button></div></section>
 <section id="uspChatModal" class="hidden" style="display:none">
  <div id="uspChatPanel">
   <div class="support-head"><strong id="uspChatTitle">USP Chat</strong><button id="uspChatClose" type="button">×</button></div>
-  <div id="uspChatPresence">Offline</div><div id="uspChatMessages">Loading…</div>
+  <div id="uspChatPresence">Offline</div><div id="uspChatOfferArea"></div><div id="uspChatMessages">Loading…</div>
   <form id="uspChatSendForm">
    <textarea id="uspChatText" maxlength="3000" placeholder="Write a message…" style="width:100%;min-height:70px;padding:10px"></textarea>
    <label>Image (JPG, PNG, WEBP, GIF; max 5 MB) <input id="uspChatFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
@@ -479,6 +480,16 @@ window.USP_SUPABASE_CONFIG = {
  const el=id=>document.getElementById(id);
  let conversation=null,me=null,presenceChannel=null,onlinePeer=false;
  const safe=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ function openServiceDetail(card,sellerId,serviceId){
+  const detail=el('uspServiceDetail');detail.classList.remove('hidden');detail.style.display='flex';
+  el('uspDetailTitle').textContent=card.querySelector('h3')?.textContent||'Service';
+  el('uspDetailDescription').textContent=card.querySelector('.servicebody p')?.textContent||'';
+  el('uspDetailPrice').textContent=card.querySelector('.price')?.textContent||'';
+  const source=card.querySelector('.servicevisual img');el('uspDetailImage').replaceChildren();
+  if(source){const img=document.createElement('img');img.src=source.src;img.alt=el('uspDetailTitle').textContent;el('uspDetailImage').append(img);}
+  el('uspDetailAsk').onclick=()=>{detail.style.display='none';detail.classList.add('hidden');openChat('buyer_seller',serviceId,sellerId);};
+ }
+ el('uspDetailClose').addEventListener('click',()=>{el('uspServiceDetail').style.display='none';el('uspServiceDetail').classList.add('hidden')});
  async function openChat(kind,serviceId,sellerId){
   const {data:{user}}=await sb.auth.getUser();
   if(!user){alert('Please log in to use chat.');return}
@@ -498,7 +509,11 @@ window.USP_SUPABASE_CONFIG = {
    if(insertError){el('uspChatMessages').textContent='Chat setup error: '+insertError.message+' — run the chat SQL migration first.';return}
    conversation=data;
   }
+  const {data:svc}=await sb.from('services').select('title,description,price,image_paths').eq('id',conversation.service_id).maybeSingle();
+  const {data:sellerProfile}=await sb.from('profiles').select('full_name').eq('id',conversation.seller_id).maybeSingle();
+  el('uspChatTitle').textContent=(svc?.title||'Service Chat')+' · '+(sellerProfile?.full_name||'USP Seller');
   startPresence();
+  await renderOffers();
   await loadMessages();
  }
  async function startPresence(){
@@ -529,6 +544,31 @@ window.USP_SUPABASE_CONFIG = {
   }
   target.scrollTop=target.scrollHeight;
  }
+ async function renderOffers(){
+  const area=el('uspChatOfferArea');if(!area||!conversation||!me)return;area.replaceChildren();
+  if(me.id===conversation.seller_id){
+   const send=document.createElement('button');send.className='btn';send.type='button';send.textContent='SEND OFFER';area.append(send);
+   const form=document.createElement('form');form.className='offer-card hidden';
+   form.innerHTML='<label>Quantity (seller sets)</label><input name="quantity" type="number" min="0.000001" step="0.000001" required><label>Final Price (USDT)</label><input name="price" type="number" min="0.01" step="0.000001" required><label>Delivery Time</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><input name="delivery" type="number" min="1" required><select name="unit"><option value="minutes">Minutes</option><option value="hours">Hours</option><option value="days">Days</option></select></div><label>Warranty Days (optional)</label><input name="warranty" type="number" min="0" value="0"><label>Message (optional)</label><input name="message" maxlength="500"><button class="btn" type="submit">Send Offer</button><p class="muted" role="status"></p>';
+   send.onclick=()=>form.classList.toggle('hidden');
+   form.onsubmit=async e=>{e.preventDefault();const b=form.querySelector('button[type=submit]');b.disabled=true;const f=new FormData(form);const {data,error}=await sb.rpc('usp_send_offer',{p_conversation_id:conversation.id,p_quantity:Number(f.get('quantity')),p_final_price:Number(f.get('price')),p_delivery_value:Number(f.get('delivery')),p_delivery_unit:f.get('unit'),p_warranty_days:Number(f.get('warranty')||0),p_message:String(f.get('message')||'')});form.querySelector('[role=status]').textContent=error?error.message:'Offer sent.';b.disabled=false;if(!error){form.reset();form.classList.add('hidden');await renderOffers();}};
+   area.append(form);
+  }
+  const {data:offers,error}=await sb.from('service_offers').select('*').eq('conversation_id',conversation.id).order('created_at',{ascending:false});
+  if(error){const p=document.createElement('p');p.className='muted';p.textContent='Offers will load after the offer SQL migration is applied.';area.append(p);return;}
+  (offers||[]).forEach(o=>{const card=document.createElement('div');card.className='offer-card';const mins=o.delivery_value*(o.delivery_unit==='minutes'?1:o.delivery_unit==='hours'?60:1440);const d=mins%1440===0?(mins/1440)+' days':mins%60===0?(mins/60)+' hours':mins+' minutes';card.innerHTML='<b>Offer · '+Number(o.amount).toFixed(2)+' USDT</b><p>Quantity: '+o.quantity+' · Delivery: '+d+' · Warranty: '+o.warranty_days+' days</p><p>Status: '+o.status+'</p>';
+   if(me.id===conversation.buyer_id&&o.status==='pending'){
+    const accept=document.createElement('button');accept.className='btn';accept.textContent='ACCEPT OFFER';const reject=document.createElement('button');reject.className='btn secondary';reject.textContent='REJECT OFFER';
+    accept.onclick=async()=>{accept.disabled=true;const {data,error}=await sb.rpc('usp_accept_offer',{p_offer_id:o.id});if(error){accept.disabled=false;alert(error.message.includes('LOW BALANCE')?error.message:error.message);return;}alert('Order confirmed: '+data.order_number+' · Total deducted '+Number(data.buyer_total).toFixed(2)+' USDT');conversation.order_id=data.order_id;await renderOffers();};
+    reject.onclick=async()=>{const {error}=await sb.rpc('usp_reject_offer',{p_offer_id:o.id});if(error){alert(error.message);return;}await renderOffers();};
+    card.append(accept,reject);
+   }area.append(card);
+  });
+  if(conversation.order_id&&me.id===conversation.buyer_id){
+   const report=document.createElement('form');report.className='offer-card';report.innerHTML='<b>Report Seller</b><textarea name="reason" required maxlength="2000" placeholder="Explain the issue" style="width:100%;min-height:70px"></textarea><button class="btn secondary" type="submit">REPORT SELLER</button><p class="muted"></p>';
+   report.onsubmit=async e=>{e.preventDefault();const reason=new FormData(report).get('reason');const {error}=await sb.from('usp_seller_reports').insert({reporter_id:me.id,seller_id:conversation.seller_id,order_id:conversation.order_id,conversation_id:conversation.id,service_id:conversation.service_id,reason:String(reason).trim()});report.querySelector('p').textContent=error?error.message:'Report sent to USP Admin.';};area.append(report);
+  }
+ }
  el('uspChatClose').addEventListener('click',()=>{if(presenceChannel){sb.removeChannel(presenceChannel);presenceChannel=null}el('uspChatModal').style.display='none';el('uspChatModal').classList.add('hidden');conversation=null;onlinePeer=false});
  el('uspChatSendForm').addEventListener('submit',async e=>{
   e.preventDefault();if(!conversation||!me)return;
@@ -558,8 +598,9 @@ window.USP_SUPABASE_CONFIG = {
     if(card.querySelector('[data-usp-chat]'))return;
     const seller=card.dataset.sellerId,service=card.dataset.serviceId;
     if(!seller||!service||seller===user?.id)return;
-    const b=document.createElement('button');b.type='button';b.className='btn secondary';b.textContent='Chat with seller';b.style.marginTop='10px';
-    b.dataset.uspChat='buyer_seller';b.dataset.sellerId=seller;b.dataset.serviceId=service;card.querySelector('.servicebody')?.append(b);
+    const b=document.createElement('button');b.type='button';b.className='btn secondary';b.textContent='ASK OFFER';b.style.marginTop='10px';
+    b.addEventListener('click',()=>openServiceDetail(card,seller,service));
+    card.querySelector('.servicebody')?.append(b);
    });
   });
   observer.observe(grid,{childList:true,subtree:true});
