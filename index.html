@@ -82,6 +82,7 @@
   <div id="adminApprovalList"><p class="muted">Loading approval queue…</p></div>
  </div>
 </section>
+<section class="wrap section hidden" id="uspMessagesPage"><div class="sectionhead"><div><h2>Messages</h2><p>Your buyer and seller conversations.</p></div></div><div id="uspConversationList" class="my-service-list">Loading conversations…</div></section>
 <section class="wrap section hidden" id="uspReceivedOrdersPage"><div class="sectionhead"><div><h2>Received Orders</h2><p>Orders placed by buyers for your services.</p></div></div><div id="uspReceivedOrdersList" class="my-service-list">Loading orders…</div></section>
 <section class="wrap section hidden" id="uspWalletPage">
  <div class="sectionhead"><div><h2>My Wallet</h2><p>Your available balance, held funds and full transaction history.</p></div></div>
@@ -517,6 +518,7 @@ window.USP_SUPABASE_CONFIG = {
   await renderOffers();
   await loadMessages();
  }
+ window.uspOpenChat=(kind,serviceId,sellerId)=>openChat(kind,serviceId,sellerId);
  async function startPresence(){
   if(presenceChannel){await sb.removeChannel(presenceChannel);presenceChannel=null}
   onlinePeer=false;const label=el('uspChatPresence');label.textContent='Other participant: Offline';
@@ -648,14 +650,24 @@ window.USP_SUPABASE_CONFIG = {
   $('uspHamburger').addEventListener('click',()=>m.classList.toggle('hidden'));
   m.addEventListener('click',async e=>{const b=e.target.closest('[data-page]');if(!b)return;m.classList.add('hidden');const page=b.dataset.page;
    if(page==='logout'){await sb.auth.signOut();location.reload();return;}
-   if(page==='wallet'){ $('accountDashboard').classList.add('hidden');$('uspReceivedOrdersPage').classList.add('hidden');$('uspWalletPage').classList.remove('hidden');await loadWallet();$('uspWalletPage').scrollIntoView({behavior:'smooth'});return;}
-   if(page==='orders'){ $('accountDashboard').classList.add('hidden');$('uspWalletPage').classList.add('hidden');$('uspReceivedOrdersPage').classList.remove('hidden');await loadReceivedOrders();$('uspReceivedOrdersPage').scrollIntoView({behavior:'smooth'});return;}
-   $('uspWalletPage').classList.add('hidden');$('uspReceivedOrdersPage').classList.add('hidden');$('accountDashboard').classList.remove('hidden');
+   if(page==='wallet'){ $('accountDashboard').classList.add('hidden');$('uspReceivedOrdersPage').classList.add('hidden');$('uspMessagesPage').classList.add('hidden');$('uspWalletPage').classList.remove('hidden');await loadWallet();$('uspWalletPage').scrollIntoView({behavior:'smooth'});return;}
+   if(page==='orders'){ $('accountDashboard').classList.add('hidden');$('uspWalletPage').classList.add('hidden');$('uspMessagesPage').classList.add('hidden');$('uspReceivedOrdersPage').classList.remove('hidden');await loadReceivedOrders();$('uspReceivedOrdersPage').scrollIntoView({behavior:'smooth'});return;}
+   $('uspWalletPage').classList.add('hidden');$('uspReceivedOrdersPage').classList.add('hidden');$('uspMessagesPage').classList.add('hidden');$('accountDashboard').classList.remove('hidden');
+   if(page==='messages'){ $('accountDashboard').classList.add('hidden');$('uspMessagesPage').classList.remove('hidden');await loadConversationList();$('uspMessagesPage').scrollIntoView({behavior:'smooth'});return;}
    if(page==='listing'){ $('serviceForm').scrollIntoView({behavior:'smooth'});return;}
    if(page==='profile'){ $('profileForm').scrollIntoView({behavior:'smooth'});return;}
    if(page==='messages'){const inbox=document.getElementById('uspSellerChatInbox')||document.getElementById('uspChatModal');(inbox||$('accountDashboard')).scrollIntoView({behavior:'smooth'});return;}
    });
   $('uspProfileButton').addEventListener('click',()=>{m.classList.add('hidden');$('uspWalletPage').classList.add('hidden');$('accountDashboard').classList.remove('hidden');$('profileForm').scrollIntoView({behavior:'smooth'});});
+ }
+ async function loadConversationList(){
+  const {data:{user}}=await sb.auth.getUser();if(!user)return;
+  const target=$('uspConversationList');target.textContent='Loading conversations…';
+  const {data,error}=await sb.from('usp_conversations').select('id,kind,subject,updated_at,buyer_id,seller_id,service_id,order_id').or('buyer_id.eq.'+user.id+',seller_id.eq.'+user.id).order('updated_at',{ascending:false}).limit(100);
+  if(error){target.textContent='Could not load messages: '+error.message;return;}
+  if(!data?.length){target.textContent='No messages yet.';return;}
+  target.innerHTML='';
+  data.forEach(c=>{const b=document.createElement('button');b.className='btn secondary';b.style.width='100%';b.style.textAlign='left';b.textContent=(c.subject||'Buyer–Seller chat')+' · '+new Date(c.updated_at).toLocaleString();b.onclick=()=>{window.uspExistingConversationId=c.id;window.uspOpenChat?.(c.kind,c.service_id,c.seller_id);};target.append(b);});
  }
  async function loadReceivedOrders(){
   const {data:{user}}=await sb.auth.getUser();if(!user)return;
