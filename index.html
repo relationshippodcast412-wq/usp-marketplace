@@ -25,12 +25,13 @@
 .usp-tick{display:inline-block;margin-left:6px;font-size:13px;letter-spacing:-4px;color:var(--muted);font-weight:800}
 .usp-tick.seen{color:#1687ff}
 #uspChatPresence{font-size:12px;color:var(--muted);padding:4px 2px}
-</style></head>
+#uspHamburger{margin-right:8px}#uspAccountMenu{position:absolute;top:72px;left:20px;z-index:40;width:min(280px,calc(100vw - 40px));padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}#uspAccountMenu button{display:block;width:100%;text-align:left;margin:4px 0;padding:11px;border:0;border-radius:10px;background:transparent;color:var(--text);font-weight:700;cursor:pointer}#uspAccountMenu button:hover{background:var(--surface2)}#uspAccountMenu .danger{color:var(--red)}#uspProfileButton{white-space:nowrap}@media(max-width:520px){#uspAccountMenu{top:62px;left:10px}}</style></head>
 <body>
 <header class="topbar"><div class="wrap nav">
+<button class="menu hidden" id="uspHamburger" type="button" aria-label="Open account menu">☰</button>
 <a class="brand" href="#"><span class="brandmark"><i></i><i></i><i></i><i></i></span> USP</a>
 <nav class="navlinks"><a href="#categories">Categories</a><a href="#services">Explore Services</a><a href="#how">How it works</a></nav>
-<div class="navactions"><button class="theme" id="themeToggle" aria-label="Toggle color theme">☾</button><a class="btn secondary" href="#login" data-auth="login">Log in</a><a class="btn" href="#signup" data-auth="signup">Join USP</a></div>
+<div class="navactions"><button class="theme" id="themeToggle" aria-label="Toggle color theme">☾</button><a class="btn secondary" href="#login" data-auth="login">Log in</a><a class="btn" href="#signup" data-auth="signup">Join USP</a><button class="btn secondary hidden" id="uspProfileButton" type="button">👤 Profile</button></div>
 </div></header>
 <main>
 <section class="wrap hero">
@@ -49,6 +50,10 @@
     <label for="profileFullName">Full name</label><input class="auth-input" id="profileFullName" maxlength="100" required placeholder="Your full name">
     <label for="profileUsername">Username</label><input class="auth-input" id="profileUsername" maxlength="30" placeholder="Choose a username">
     <label for="profileCountry">Country</label><input class="auth-input" id="profileCountry" maxlength="80" placeholder="e.g. Pakistan">
+    <label for="profileDob">Date of Birth</label><input class="auth-input" id="profileDob" type="date">
+    <label for="profileAvatar">Profile Picture</label><input class="auth-input" id="profileAvatar" type="file" accept="image/jpeg,image/png,image/webp">
+    <label for="profileNewPassword">Change Password</label><input class="auth-input" id="profileNewPassword" type="password" minlength="8" placeholder="New password (optional)">
+    <button class="btn secondary" id="profilePasswordSave" type="button">Update Password</button>
     <label for="profileRole">I want to</label><select class="auth-input" id="profileRole"><option value="buyer">Buy services</option><option value="seller">Sell my services</option></select>
     <button class="btn auth-submit" id="profileSave" type="submit">Save profile</button><p class="auth-message" id="profileMessage" aria-live="polite"></p>
    </form>
@@ -62,6 +67,7 @@
    <form id="serviceForm" class="profile-form">
     <label for="serviceTitle">Service title</label><input class="auth-input" id="serviceTitle" maxlength="120" required placeholder="e.g. I will edit professional YouTube videos">
     <label for="serviceDescription">Description</label><textarea class="auth-input" id="serviceDescription" maxlength="2000" rows="4" required placeholder="Explain what the buyer will receive."></textarea>
+    <label for="serviceImages">Product / Service Images (1 required, maximum 3)</label><input class="auth-input" id="serviceImages" type="file" accept="image/jpeg,image/png,image/webp" multiple required>
     <label for="serviceCategory">Category</label><select class="auth-input" id="serviceCategory"><option>AI Video Creation</option><option>Video Editing</option><option>CapCut Editing</option><option>TikTok Services</option><option>YouTube Services</option><option>Facebook Services</option><option>Social Media</option><option>Social Media Management</option><option>Monetization Support</option><option>Graphic Design</option><option>Web Development</option><option>Digital Marketing</option><option>Writing</option><option>Other</option></select>
     <label for="servicePrice">Price (USDT)</label><input class="auth-input" id="servicePrice" type="number" min="0.01" max="100000" step="0.01" required placeholder="25">
     <label for="serviceDelivery">Delivery time</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><input class="auth-input" id="serviceDelivery" type="number" min="1" max="525600" value="3" required><select class="auth-input" id="serviceDeliveryUnit"><option value="hours">Hours</option><option value="days" selected>Days</option></select></div>
@@ -75,6 +81,26 @@
   <p class="muted">Review seller listings before they become public.</p>
   <div id="adminApprovalList"><p class="muted">Loading approval queue…</p></div>
  </div>
+</section>
+<section class="wrap section hidden" id="uspWalletPage">
+ <div class="sectionhead"><div><h2>My Wallet</h2><p>Your available balance, held funds and full transaction history.</p></div></div>
+ <div class="dashboard-grid">
+  <div class="step"><span class="stepnum">AVAILABLE BALANCE</span><h2 id="uspAvailableBalance">0.000000 USDT</h2><p class="muted">Approved and spendable balance</p></div>
+  <div class="step"><span class="stepnum">HOLD BALANCE</span><h2 id="uspHeldBalance">0.000000 USDT</h2><p class="muted">Deposits awaiting 24 hours, seller proceeds awaiting 12 hours, and processing cash-outs</p></div>
+ </div>
+ <div class="step" style="margin-top:16px"><h3>Cash Out USDT</h3><p class="muted">Minimum 10 USDT · 1% fee · Maximum 2 requests in 7 days · Pakistan time 12 PM–12 AM · Processing target 3–6 hours</p>
+  <form id="uspCashoutForm" class="profile-form">
+   <label for="uspCashoutNetwork">Blockchain Network</label><select id="uspCashoutNetwork" class="auth-input"><option>TRC20</option><option>ERC20</option><option>BEP20</option><option>POLYGON</option></select>
+   <label for="uspCashoutAddress">USDT Wallet Address</label><input id="uspCashoutAddress" class="auth-input" required placeholder="Paste your USDT address">
+   <label for="uspCashoutQr">Wallet QR Code (optional reference)</label><input id="uspCashoutQr" class="auth-input" type="file" accept="image/*">
+   <label for="uspCashoutAmount">Withdrawal Amount (USDT, before fee)</label><input id="uspCashoutAmount" class="auth-input" type="number" min="10" step="0.000001" required>
+   <p id="uspCashoutPreview" class="muted">You will receive 99% of the requested amount.</p>
+   <button class="btn" type="submit" id="uspCashoutSubmit">Request Cash Out</button><p id="uspCashoutMessage" class="auth-message"></p>
+  </form>
+ </div>
+ <div class="step" style="margin-top:16px"><h3>Wallet Analytics & History</h3><div id="uspWalletHistory" class="my-service-list">Loading…</div></div>
+ <div class="step hidden" id="uspAdminCashouts" style="margin-top:16px"><h3>Admin Cash-out Queue</h3><div id="uspAdminCashoutList"></div></div>
+</section>
 </section><section class="wrap section" id="categories"><div class="sectionhead"><div><h2>Explore categories</h2><p>Find the skills you need in one place.</p></div></div><div class="categories" id="categoryGrid">
 <a class="category" href="#services" data-filter="AI Video Creation"><span class="caticon">🤖</span><span><strong>AI Video Creation</strong><small>AI-powered content</small></span></a>
 <a class="category" href="#services" data-filter="Video Editing"><span class="caticon">🎬</span><span><strong>Video Editing</strong><small>Polished videos</small></span></a>
@@ -130,6 +156,7 @@ document.querySelectorAll('[data-filter]').forEach(link=>link.addEventListener('
       <label for="authPassword">Password</label>
       <input id="authPassword" class="auth-input" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" required>
       <div id="accountTypeWrap" class="hidden"><label for="accountType">I want to</label><select id="accountType" class="auth-input"><option value="buyer">Buy services</option><option value="seller">Sell my services</option></select></div>
+      <button class="btn secondary" id="uspGoogleAuth" type="button" style="width:100%;margin-top:12px">Continue with Google</button>
       <button class="btn auth-submit" id="authSubmit" type="submit">Log in</button>
       <p id="authMessage" class="auth-message" aria-live="polite"></p>
     </form>
@@ -550,4 +577,76 @@ window.USP_SUPABASE_CONFIG = {
  sb.auth.getSession().then(({data})=>{if(data.session)addConversationInboxes()});
 })();
 </script>
-</body></html>
+
+<script>
+(()=> {
+ const cfg=window.USP_SUPABASE_CONFIG;if(!cfg||!window.supabase)return;
+ const sb=window.supabase.createClient(cfg.url,cfg.anonKey),$=id=>document.getElementById(id);
+ let currentUser=null;
+ const fmt=n=>Number(n||0).toFixed(6)+' USDT';
+ function ensureMenu(){
+  if($('uspAccountMenu'))return;
+  const m=document.createElement('div');m.id='uspAccountMenu';m.className='hidden';
+  m.innerHTML='<button data-page="listing">＋ New Listing</button><button data-page="wallet">▣ My Wallet</button><button data-page="messages">✉ Messages</button><button data-page="orders">▤ Received Orders</button><button data-page="profile">👤 Profile Settings</button><button data-page="logout" class="danger">↪ Log out</button>';
+  document.querySelector('.topbar').append(m);
+  $('uspHamburger').addEventListener('click',()=>m.classList.toggle('hidden'));
+  m.addEventListener('click',async e=>{const b=e.target.closest('[data-page]');if(!b)return;m.classList.add('hidden');const page=b.dataset.page;
+   if(page==='logout'){await sb.auth.signOut();location.reload();return;}
+   if(page==='wallet'){ $('accountDashboard').classList.add('hidden');$('uspWalletPage').classList.remove('hidden');await loadWallet();$('uspWalletPage').scrollIntoView({behavior:'smooth'});return;}
+   $('uspWalletPage').classList.add('hidden');$('accountDashboard').classList.remove('hidden');
+   if(page==='listing'){ $('serviceForm').scrollIntoView({behavior:'smooth'});return;}
+   if(page==='profile'){ $('profileForm').scrollIntoView({behavior:'smooth'});return;}
+   if(page==='messages'){const inbox=document.getElementById('uspSellerChatInbox')||document.getElementById('uspChatModal');(inbox||$('accountDashboard')).scrollIntoView({behavior:'smooth'});return;}
+   if(page==='orders'){alert('Received Orders page ka backend workflow abhi configure hona baqi hai.');}
+  });
+  $('uspProfileButton').addEventListener('click',()=>{m.classList.add('hidden');$('uspWalletPage').classList.add('hidden');$('accountDashboard').classList.remove('hidden');$('profileForm').scrollIntoView({behavior:'smooth'});});
+ }
+ async function loadWallet(){
+  const {data:{user}}=await sb.auth.getUser();if(!user)return;
+  const {data:ledger,error}=await sb.from('usp_wallet_ledger').select('id,entry_type,amount,status,description,created_at,order_id,deposit_id').eq('user_id',user.id).order('created_at',{ascending:false}).limit(500);
+  if(error){$('uspWalletHistory').textContent='Wallet SQL migration pending: '+error.message;return;}
+  const available=(ledger||[]).filter(x=>x.status==='available').reduce((s,x)=>s+Number(x.amount),0);
+  const held=(ledger||[]).filter(x=>x.status==='held').reduce((s,x)=>s+Number(x.amount),0);
+  $('uspAvailableBalance').textContent=fmt(available);$('uspHeldBalance').textContent=fmt(held);
+  const {data:withdrawals,werror}=await sb.from('usp_withdrawals').select('*').eq('user_id',user.id).order('requested_at',{ascending:false}).limit(100);
+  const rows=[...(ledger||[]).map(x=>({date:x.created_at,type:x.entry_type,amount:x.amount,status:x.status,detail:x.description||x.order_id||x.deposit_id})),...(withdrawals||[]).map(x=>({date:x.requested_at,type:'Cash out',amount:-x.gross_amount,status:x.status,detail:'Fee '+fmt(x.fee_amount)+' · Net '+fmt(x.net_amount)+' · '+(x.tx_hash||'No TX hash yet')}))].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  $('uspWalletHistory').innerHTML=rows.length?rows.map(x=>'<div class="my-service-item"><strong>'+String(x.type).replace(/</g,'&lt;')+' · '+fmt(x.amount)+'</strong><small>'+new Date(x.date).toLocaleString()+' · '+x.status+'</small><p class="muted">'+String(x.detail||'').replace(/</g,'&lt;')+'</p></div>').join(''):'No wallet transactions yet.';
+ }
+ $('uspCashoutAmount').addEventListener('input',()=>{const n=Number($('uspCashoutAmount').value||0);$('uspCashoutPreview').textContent='Fee: '+fmt(n*.01)+' · Net receive: '+fmt(n*.99);});
+ $('uspCashoutForm').addEventListener('submit',async e=>{
+  e.preventDefault();const btn=$('uspCashoutSubmit'),msg=$('uspCashoutMessage');btn.disabled=true;msg.textContent='Submitting request…';
+  try{const {data,error}=await sb.rpc('usp_request_cashout',{p_network:$('uspCashoutNetwork').value,p_destination_address:$('uspCashoutAddress').value.trim(),p_gross_amount:Number($('uspCashoutAmount').value)});if(error)throw error;
+   msg.textContent='Withdrawal '+data.withdrawal_id+' is PROCESSING. Net payout: '+fmt(data.net_amount)+'.';$('uspCashoutForm').reset();await loadWallet();
+  }catch(err){msg.textContent=err.message||'Cash-out request failed.';}finally{btn.disabled=false;}
+ });
+ $('uspGoogleAuth').addEventListener('click',async()=>{const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error)$('authMessage').textContent=error.message;});
+ async function setUser(user){
+  currentUser=user;if(!user)return;
+  ensureMenu();$('uspHamburger').classList.remove('hidden');$('uspProfileButton').classList.remove('hidden');
+  const {data:p}=await sb.from('profiles').select('date_of_birth,avatar_path').eq('id',user.id).maybeSingle();
+  if(p?.date_of_birth&&$('profileDob'))$('profileDob').value=p.date_of_birth;
+  $('profileForm').addEventListener('submit',async e=>{
+   const dob=$('profileDob').value||null;
+   const {error}=await sb.from('profiles').update({date_of_birth:dob}).eq('id',user.id);
+   if(error)$('profileMessage').textContent='Profile details saved, but DOB failed: '+error.message;
+  },{once:true});
+  $('profilePasswordSave').onclick=async()=>{const pw=$('profileNewPassword').value;if(pw.length<8){$('profileMessage').textContent='Password must be at least 8 characters.';return;}const {error}=await sb.auth.updateUser({password:pw});$('profileMessage').textContent=error?'Password update failed: '+error.message:'Password updated successfully.';$('profileNewPassword').value='';};
+  $('profileAvatar').addEventListener('change',async()=>{const file=$('profileAvatar').files[0];if(!file)return;if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>5242880){$('profileMessage').textContent='Use JPG, PNG or WEBP up to 5 MB.';return;}const path=user.id+'/avatar-'+Date.now()+'.'+file.name.split('.').pop().toLowerCase();const {error}=await sb.storage.from('usp-listing-images').upload(path,file,{upsert:true,contentType:file.type});if(error){$('profileMessage').textContent=error.message;return;}const {error:pe}=await sb.from('profiles').update({avatar_path:path}).eq('id',user.id);$('profileMessage').textContent=pe?'Avatar saved to storage but profile update failed: '+pe.message:'Profile picture updated.';});
+  $('serviceForm').addEventListener('submit',async e=>{
+   const files=[...$('serviceImages').files];if(!files.length||files.length>3){e.preventDefault();$('serviceMessage').textContent='Upload at least 1 and maximum 3 images.';return;}
+   if(files.some(f=>!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size>5242880)){e.preventDefault();$('serviceMessage').textContent='Each image must be JPG, PNG or WEBP and maximum 5 MB.';return;}
+   e.preventDefault();
+   const btn=$('servicePublish');btn.disabled=true;$('serviceMessage').textContent='Uploading images…';
+   try{const paths=[];for(const file of files){const path=user.id+'/'+crypto.randomUUID()+'.'+file.name.split('.').pop().toLowerCase();const {error}=await sb.storage.from('usp-listing-images').upload(path,file,{contentType:file.type});if(error)throw error;paths.push(path);}
+    const deliveryValue=Number($('serviceDelivery').value),unit=$('serviceDeliveryUnit').value,minutes=deliveryValue*(unit==='hours'?60:1440);
+    const payload={seller_id:user.id,title:$('serviceTitle').value.trim(),description:$('serviceDescription').value.trim(),category:$('serviceCategory').value,price:Number($('servicePrice').value),delivery_days:Math.max(1,Math.ceil(minutes/1440)),delivery_time_minutes:minutes,status:'pending',image_paths:paths};
+    const {error}=await sb.from('services').insert(payload);if(error)throw error;$('serviceMessage').textContent='Listing submitted for USP admin approval.';$('serviceForm').reset();
+   }catch(err){$('serviceMessage').textContent='Listing failed: '+err.message;}finally{btn.disabled=false;}
+  },{once:true});
+  const {data:admin}=await sb.from('usp_admins').select('user_id').eq('user_id',user.id).maybeSingle();
+  if(admin){$('uspAdminCashouts').classList.remove('hidden');const {data:items,error}=await sb.from('usp_withdrawals').select('*').eq('status','processing').order('requested_at');const target=$('uspAdminCashoutList');if(error){target.textContent=error.message;return;}target.innerHTML='';(items||[]).forEach(x=>{const card=document.createElement('div');card.className='my-service-item';card.innerHTML='<b>'+fmt(x.gross_amount)+' · '+x.network+'</b><p>'+x.destination_address+'</p><p>'+new Date(x.requested_at).toLocaleString()+' · net '+fmt(x.net_amount)+'</p>';const tx=document.createElement('input');tx.className='auth-input';tx.placeholder='Blockchain TX hash after actual transfer';const done=document.createElement('button');done.className='btn';done.textContent='Mark Complete';done.onclick=async()=>{const {error}=await sb.rpc('usp_admin_complete_cashout',{p_withdrawal_id:x.id,p_tx_hash:tx.value.trim()});if(error){alert(error.message);return;}await setUser(user);await loadWallet();};card.append(tx,done);target.append(card);});}
+ }
+ sb.auth.onAuthStateChange((ev,session)=>{if(session?.user)setUser(session.user);});
+ sb.auth.getSession().then(({data})=>{if(data.session)setUser(data.session.user);});
+})();
+</script></body></html>
